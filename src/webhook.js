@@ -7,6 +7,8 @@ import { syncBooking } from './integrations/sync.js';
 import { normalizePhone } from './phone.js';
 import { countryOf } from './countries.js';
 import { notify, smsReady } from './notify.js';
+import { callBrief } from './brief.js';
+import { pushToOwner } from './push.js';
 import { bookingUrl, bookingOn, ensureSlug } from './booking.js';
 import { createTwilio } from './twilio.js';
 import { prettyPhone } from './phone.js';
@@ -202,6 +204,9 @@ export function createWebhookHandler(deps) {
         const items = (await db.listBookings(client.id)).filter((b) => b.call_id === callId);
         mailer.send(callSummaryEmail(config, client, { items, callerPhone, summary })
         ).catch((e) => logger.error(`[mail] call summary failed: ${e.message}`));
+        // A pop-up on the owner's phone with the call in one line.
+        const brief = callBrief({ items, summary, callerPhone, durationS: callDuration(message) });
+        pushToOwner(deps, client, { title: brief.title, body: brief.body, tag: callId, path: brief.itemId ? `#item-${brief.itemId}` : '' }).catch(() => {});
         // Hung up before anything was booked or taken down: a quick text so the lead isn't lost.
         const secs = callDuration(message);
         if (!items.length && callerPhone && Number.isFinite(secs) && secs < 20) notify(deps, client, 'hangup', { phone: callerPhone }).catch(() => {});

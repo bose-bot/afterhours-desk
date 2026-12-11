@@ -9,6 +9,8 @@ import { normalizePhone, prettyPhone } from './phone.js';
 import { callSummaryEmail } from './emails.js';
 import { syncBooking } from './integrations/sync.js';
 import { notify } from './notify.js';
+import { pushToOwner } from './push.js';
+import { shortWindow } from './brief.js';
 
 const PUBLIC_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const str = (v, n = 300) => (typeof v === 'string' ? v : v == null ? '' : String(v)).trim().slice(0, n);
@@ -91,6 +93,7 @@ export function registerBookingPage(app, deps) {
       if (!saved) return res.status(409).json({ error: 'That time was just taken. Please pick another.', slots: await slotsFor(c, 40) });
       later(() => syncBooking(deps, c, saved.id));
       later(() => notify(deps, c, 'booked', { booking: { slot_label: slot.label, caller_name: name, caller_phone: phone, issue, address } }));
+      later(() => pushToOwner(deps, c, { title: `📅 Booked online · ${name}`, body: `${shortWindow(slot.label)} · ${issue.slice(0, 50)}`, tag: saved.id, path: `#item-${saved.id}` }));
       later(async () => {
         try {
           await mailer.send(callSummaryEmail(config, c, { items: [{ kind: 'booking', slot_label: slot.label, caller_name: name, caller_phone: phone, address, issue, urgency: 'Routine' }],

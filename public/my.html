@@ -60,6 +60,17 @@ section{display:flex;flex-direction:column;gap:12px}
 .call-row header{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13.5px;color:var(--muted)}
 .call-row header b{color:var(--fg);font-size:15.5px;font-variant-numeric:tabular-nums}
 .call-row p{margin-top:6px}
+.call-row .headline{font-size:16.5px;font-weight:800;color:var(--fg);margin-top:8px}
+.call-row .bline{margin-top:2px;color:var(--fg)}
+.call-row.k-emergency{border-color:var(--crit)}.call-row.k-booked{border-left:4px solid var(--ok)}.call-row.k-callback{border-left:4px solid var(--heat)}
+.call-row details summary{cursor:pointer;color:var(--muted);font-size:13.5px;margin-top:8px}
+.flash{animation:flash 2.4s ease-out 1}@keyframes flash{0%{box-shadow:0 0 0 3px var(--cool)}100%{box-shadow:0 0 0 0 transparent}}
+.appbar{background:linear-gradient(135deg,rgba(255,138,61,.16),rgba(92,200,255,.10));border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.appbar img{width:52px;height:52px;border-radius:12px;flex:none}
+.appbar .txt{flex:1 1 220px;min-width:0}
+.appbar .txt b{display:block;font-size:16px}
+.appbar .txt span{display:block;font-size:13.5px;color:var(--muted)}
+.appbar .acts{display:flex;gap:8px;flex-wrap:wrap}
 details summary{cursor:pointer;color:var(--cool);font-weight:700;font-size:14px;margin-top:8px}
 pre{white-space:pre-wrap;word-break:break-word;font-family:var(--mono);font-size:13px;color:var(--muted);background:var(--bg);border-radius:10px;padding:12px;margin:8px 0 0;max-height:320px;overflow:auto}
 .late{color:var(--heat);font-weight:700}
@@ -173,6 +184,18 @@ details.pr[open] summary::after{content:'▴'}
       <div class="tile"><b id="nWeek">0</b><span>calls in 7 days</span></div>
       <div class="tile"><b id="nMinutes">0</b><span id="minLabel">minutes this month</span><div class="meter" id="meter"><i id="meterBar" style="width:0"></i></div></div>
     </div>
+
+    <section style="margin-top:20px" id="appSection" hidden>
+      <div class="appbar">
+        <img src="/app/icon-192.png" alt="">
+        <div class="txt"><b id="appTitle">Get the app</b><span id="appText">A pop-up on your phone the moment a call ends, and everything in one place.</span></div>
+        <div class="acts">
+          <button class="btn call" type="button" id="installBtn" hidden>Install app</button>
+          <button class="btn call" type="button" id="pushBtn" hidden>Turn on notifications</button>
+          <button class="btn ghost" type="button" id="pushOff" hidden>Turn off</button>
+        </div>
+      </div>
+    </section>
 
     <section style="margin-top:28px" id="setupSection" hidden>
       <h2>Get set up <span class="count" id="setupCount"></span></h2>
@@ -425,7 +448,7 @@ details.pr[open] summary::after{content:'▴'}
   function itemCard(b, { done = false } = {}) {
     const isVisit = b.kind === 'booking';
     const cls = ['card', done ? 'done-card' : '', !isVisit && b.urgency === 'Emergency' ? 'emergency' : '', !isVisit && b.urgency === 'Priority' ? 'urgent' : ''].filter(Boolean).join(' ');
-    return el('div', { class: cls },
+    return el('div', { class: cls, id: `item-${b.id}` },
       el('div', {},
         el('div', { class: 'meta' }, isVisit ? el('span', { class: 'slot', text: b.slot_label || when(b.slot_start) }) : el('span', { class: `pill ${b.urgency || 'Routine'}`, text: b.urgency || 'Routine' }), isVisit ? null : document.createTextNode(when(b.created_at))),
         el('div', { class: 'who', text: b.caller_name || 'Unknown caller' }),
@@ -737,9 +760,62 @@ details.pr[open] summary::after{content:'▴'}
     $('#practice').replaceChildren(...list.map((p) => el('div', { class: 'pcard' }, el('b', { text: p.who }), el('q', { text: p.say.replace(/^"|"$/g, '') }), el('span', { text: p.expect }))));
   }
 
+  // ---- The app: install it, turn on pop-up notifications, open the right item from a notification.
+  let installPrompt = null;
+  const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const isiOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const b64 = (s) => { const p = '='.repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, (ch) => ch.charCodeAt(0)); };
+  let swReg = null;
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').then((r) => { swReg = r; renderApp(); }).catch(() => {});
+    navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.type === 'open') { location.hash = new URL(e.data.url).hash; load(true); } });
+  }
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; renderApp(); });
+  addEventListener('appinstalled', () => { installPrompt = null; renderApp(); toast('Installed. Open AfterHours from your home screen.'); });
+  $('#installBtn').addEventListener('click', async () => { if (!installPrompt) return; installPrompt.prompt(); await installPrompt.userChoice.catch(() => {}); installPrompt = null; renderApp(); });
+  async function currentSub() { try { return swReg ? await swReg.pushManager.getSubscription() : null; } catch { return null; } }
+  async function renderApp() {
+    const app = data?.app; if (!app) return;
+    const sub = await currentSub(), on = Boolean(sub) && Notification.permission === 'granted';
+    const canPush = Boolean(app.pushKey) && pushSupported();
+    $('#installBtn').hidden = !installPrompt || standalone();
+    $('#pushBtn').hidden = !canPush || on;
+    $('#pushOff').hidden = !on;
+    if (on) { $('#appTitle').textContent = 'Notifications are on'; $('#appText').textContent = standalone() ? 'You\'ll get a pop-up the moment each call ends.' : 'You\'ll get a pop-up the moment each call ends. Add this page to your home screen to open it like an app.'; }
+    else if (isiOS && !standalone()) { $('#appTitle').textContent = 'Get the app on your iPhone'; $('#appText').textContent = 'Tap the Share button, then "Add to Home Screen". Open AfterHours from your home screen, then turn on notifications here.'; }
+    else if (!canPush) { $('#appTitle').textContent = 'Get the app'; $('#appText').textContent = 'Add this page to your home screen to open it like an app.'; }
+    else { $('#appTitle').textContent = 'Get a pop-up after every call'; $('#appText').textContent = 'Who called, what they need and when they\'re booked, in one line.'; }
+    $('#appSection').hidden = on && standalone();
+  }
+  $('#pushBtn').addEventListener('click', async (ev) => {
+    const btn = ev.currentTarget; btn.disabled = true;
+    try {
+      if (!swReg) swReg = await navigator.serviceWorker.register('/sw.js');
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') throw new Error('Notifications are blocked. Allow them for this site in your phone\'s settings, then try again.');
+      const sub = (await swReg.pushManager.getSubscription()) || await swReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(data.app.pushKey) });
+      await api('POST', `/api/owner/${encodeURIComponent(id)}/push`, { subscription: sub.toJSON(), label: navigator.userAgent.slice(0, 60) });
+      toast('Notifications are on. You should see a test pop-up now.');
+    } catch (e) { toast(e.message); }
+    btn.disabled = false; renderApp();
+  });
+  $('#pushOff').addEventListener('click', async () => {
+    const sub = await currentSub();
+    if (sub) { await api('DELETE', `/api/owner/${encodeURIComponent(id)}/push`, { endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe().catch(() => {}); }
+    toast('Notifications are off on this device.'); renderApp();
+  });
+  let lastHash = '';
+  function focusHash() {
+    const h = location.hash; if (!h || h === lastHash) return;
+    const node = document.getElementById(h.slice(1)); if (!node) return;
+    lastHash = h; node.scrollIntoView({ behavior: 'smooth', block: 'center' }); node.classList.add('flash');
+  }
+  addEventListener('hashchange', focusHash);
+
   function render() {
     const { shop, usage, items, calls } = data;
-    renderSetup(); renderPractice();
+    renderSetup(); renderPractice(); renderApp();
     if (!camp && !render.campLoading) { render.campLoading = true; loadCampaign(); }
     renderBookingPage(); renderResults();
     if (data.settings && !settingsDirty) fillSettings(data.settings);
@@ -770,11 +846,13 @@ details.pr[open] summary::after{content:'▴'}
 
     renderCalendar();
     $('#cCount').textContent = calls.length ? `last ${Math.min(calls.length, 100)}` : '';
-    $('#calls').replaceChildren(...(calls.length ? calls.slice(0, 30).map((c) => el('article', { class: 'call-row' },
+    $('#calls').replaceChildren(...(calls.length ? calls.slice(0, 30).map((c) => el('article', { class: `call-row k-${c.brief?.kind || 'info'}`, id: `call-${c.id}` },
       el('header', {}, el('b', { text: pretty(c.caller_phone) || 'Unknown caller' }), el('span', { text: [when(c.created_at), dur(c.duration_s)].filter(Boolean).join(' · ') })),
+      c.brief ? el('p', { class: 'headline', text: c.brief.title }) : null,
+      c.brief ? el('p', { class: 'bline', text: c.brief.body }) : null,
       c.late ? el('p', { class: 'late', text: 'This report arrived late. If they wanted a booking, call to confirm.' }) : null,
       c.recording ? el('audio', { controls: '', preload: 'none', src: c.recording, style: 'width:100%;margin-top:8px', 'aria-label': `Recording of the call from ${pretty(c.caller_phone) || 'unknown caller'}` }) : null,
-      el('p', { text: c.summary || 'No summary was recorded for this call.' }),
+      c.summary ? el('details', {}, el('summary', { text: 'Full summary' }), el('p', { text: c.summary })) : null,
       c.transcript ? el('details', {}, el('summary', { text: 'Read the conversation' }), el('pre', { text: c.transcript })) : null))
       : [el('p', { class: 'empty', text: 'No calls yet. Call your receptionist yourself to see how a call shows up here.' })]));
 
@@ -784,7 +862,8 @@ details.pr[open] summary::after{content:'▴'}
 
     renderTool();
     renderBilling();
-    $('#foot').textContent = `Updated ${new Intl.DateTimeFormat(locale, { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(new Date())}. Refreshes every minute. Bookmark this page to come back.`;
+    $('#foot').textContent = `Updated ${new Intl.DateTimeFormat(locale, { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(new Date())}. Refreshes every minute.`;
+    focusHash();
   }
 
   if (!id || !key) {

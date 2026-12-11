@@ -27,6 +27,7 @@
     "express": "4.21.2",
     "libphonenumber-js": "^1.11.18",
     "nodemailer": "6.9.16",
-    "pg": "8.13.1"
+    "pg": "8.13.1",
+    "web-push": "^3.6.7"
   }
 }

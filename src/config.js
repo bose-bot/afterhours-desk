@@ -39,6 +39,8 @@ export function loadConfig(env = process.env) {
     twilio: { accountSid: env.TWILIO_ACCOUNT_SID || '', authToken: env.TWILIO_AUTH_TOKEN || '', always: env.NUMBER_SOURCE === 'twilio' },
     // Text messages go out through Twilio: from TWILIO_SMS_FROM, or a Messaging Service (TWILIO_MESSAGING_SERVICE_SID).
     sms: { from: env.TWILIO_SMS_FROM || '', messagingServiceSid: env.TWILIO_MESSAGING_SERVICE_SID || '' },
+    // Phone notifications from the owner app (Web Push). Generated and stored on first start when not set.
+    push: { publicKey: env.VAPID_PUBLIC_KEY || '', privateKey: env.VAPID_PRIVATE_KEY || '', subject: env.VAPID_SUBJECT || 'mailto:alerts@afterhours-desk.app' },
 
     // Per-country settings, named with the two-letter code: VAPI_SIP_CREDENTIAL_AE (a licensed local
     // provider's SIP trunk in Vapi), TWILIO_BUNDLE_SID_GB / TWILIO_ADDRESS_SID_GB (Twilio's approved

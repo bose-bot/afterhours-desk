@@ -16,6 +16,9 @@ import { registerBookingPage, ensureSlug, bookingUrl, bookingOn } from './bookin
 import { resultsView, defaultCampaignText, campaignAudience, sendCampaign } from './growth.js';
 import { setupSteps, forwardingCodes } from './setup.js';
 import { practiceCalls } from './callers.js';
+import { callBrief } from './brief.js';
+import { addDevice, removeDevice, pushToOwner, pushReady } from './push.js';
+import { readFileSync } from 'node:fs';
 import { tradeOf } from './trades.js';
 import { VOICES, TONES, PACES } from './voice.js';
 import { firstMessage } from './prompt.js';
@@ -283,10 +286,37 @@ export function createApp(deps) {
     if (!c || c.status === 'demo') return res.status(404).json({ error: 'This dashboard link is not valid. Use the link from your latest email.' });
     req.client = c; next();
   });
-  app.get('/my/:id', (_req, res) => {
+  // The owner app: the dashboard page, with its own install manifest (name, icon, start page with the key).
+  const myHtml = readFileSync(join(PUBLIC_DIR, 'my.html'), 'utf8');
+  const attr = (v) => String(v).replace(/[&"<>]/g, (ch) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[ch]));
+  app.get('/my/:id', (req, res) => {
     res.set({ 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex', 'Cache-Control': 'no-store' });
-    res.sendFile(join(PUBLIC_DIR, 'my.html'));
+    const key = String(req.query.key || '');
+    const link = ownerKeyValid(config, req.params.id, key)
+      ? `<link rel="manifest" href="/my/${attr(encodeURIComponent(req.params.id))}/manifest.webmanifest?key=${attr(encodeURIComponent(key))}">` : '';
+    res.type('html').send(myHtml.replace('</head>', `${link}\n<link rel="apple-touch-icon" href="/app/icon-192.png">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-title" content="AfterHours">\n</head>`));
   });
+  app.get('/my/:id/manifest.webmanifest', ownerGate, (req, res) => {
+    const c = req.client, start = `/my/${encodeURIComponent(c.id)}?key=${encodeURIComponent(String(req.query.key))}`;
+    res.set('Cache-Control', 'no-store').type('application/manifest+json').send(JSON.stringify({
+      name: `${c.business} · AfterHours`, short_name: c.business.length <= 12 ? c.business : 'AfterHours', id: `/my/${c.id}`,
+      description: 'Calls, bookings and messages from your AI receptionist.', start_url: start, scope: '/my/', display: 'standalone',
+      background_color: '#0D1621', theme_color: '#0D1621',
+      icons: [{ src: '/app/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/app/icon-512.png', sizes: '512x512', type: 'image/png' }, { src: '/app/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }],
+    }));
+  });
+  // Phone notifications: the app registers each device; the owner can send themselves a test.
+  app.post('/api/owner/:id/push', ownerGate, wrap(async (req, res) => {
+    if (!pushReady(config)) return res.status(501).json({ error: 'Notifications are not set up on this server yet.' });
+    const r = await addDevice(db, req.client, req.body?.subscription, req.body?.label);
+    if (!r.ok) return res.status(400).json({ error: r.error });
+    await pushToOwner(deps, r.client, { title: '✅ Notifications are on', body: `You'll get a pop-up after every call to ${r.client.business}.`, tag: 'welcome' });
+    res.json({ ok: true, devices: r.devices });
+  }));
+  app.delete('/api/owner/:id/push', ownerGate, wrap(async (req, res) => {
+    const c = await removeDevice(db, req.client, String(req.body?.endpoint || ''));
+    res.json({ ok: true, devices: (c.details.pushSubs || []).length });
+  }));
   app.get('/api/owner/:id', ownerGate, wrap(async (req, res) => {
     const c = req.client.status === 'active' ? await ensureSlug(db, req.client) : req.client, cutoff = Date.now() - 45 * 86_400_000;
     const recent = (row) => Date.parse(row.created_at) >= cutoff;
@@ -298,6 +328,7 @@ export function createApp(deps) {
     const calls = (await db.listCalls(c.id)).filter(recent).slice(0, 100).map((k) => ({
       id: k.id, caller_phone: k.caller_phone, summary: k.summary, transcript: (k.transcript || '').slice(0, 20_000),
       duration_s: k.duration_s, created_at: k.created_at, late: k.source === 'recovered', recording: k.recording_url || null,
+      brief: callBrief({ items: all.filter((b) => b.call_id === k.id), summary: k.summary, callerPhone: k.caller_phone, durationS: k.duration_s }),
     }));
     res.set('Cache-Control', 'no-store');
     res.json({
@@ -313,6 +344,7 @@ export function createApp(deps) {
       results: resultsView(c, await db.listCalls(c.id), all),
       setup: { ...setupSteps(c, { calls: await db.listCalls(c.id), bookings: all }), forwarding: forwardingCodes(c) },
       practice: practiceCalls(tradeOf(c, countryOf(c))),
+      app: { pushKey: pushReady(config) ? config.push.publicKey : '', devices: (c.details?.pushSubs || []).length },
       calendar: calendar.map(({ id, kind, slot_start, slot_label, caller_name, caller_phone, address, issue, urgency, created_at, done_at }) => ({ id, kind, slot_start, slot_label, caller_name, caller_phone, address, issue, urgency, created_at, done_at })),
       windowHours: c.details?.schedule?.windowHours || 2,
       calendarFeed: `${config.publicUrl || ''}/api/owner/${encodeURIComponent(c.id)}/calendar.ics?key=${encodeURIComponent(ownerKey(config, c.id))}`,

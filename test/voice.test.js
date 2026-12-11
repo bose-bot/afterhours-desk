@@ -166,7 +166,7 @@ test('the setup checklist and forwarding codes', async () => {
   try {
     const c = await liveShop(t);
     const s = (await t.req('GET', `/api/owner/${c.id}${owner(t, c)}`)).json.setup;
-    assert.equal(s.total, 5);
+    assert.equal(s.total, 6);
     assert.equal(s.done, 0);
     assert.ok(s.forwarding.groups.length >= 1);
     await save(t, c, { bookingLinkShared: true, agentName: 'Maya' });
