@@ -1,7 +1,7 @@
 // Phone notifications for owners who installed the app (Web Push). Each shop keeps up to 10 devices.
 // A device that has been uninstalled (404/410 from the push service) is forgotten automatically.
 import webpush from 'web-push';
-import { ownerUrl } from './owner.js';
+import { appUrl } from './owner.js';
 
 export const pushReady = (config) => Boolean(config.push?.publicKey && config.push?.privateKey);
 
@@ -27,7 +27,7 @@ export async function pushToOwner(deps, client, { title, body, tag, path = '' })
   const subs = client.details?.pushSubs || [];
   if (!subs.length || !pushReady(config)) return 0;
   const send = deps.pushImpl || ((sub, payload, opts) => webpush.sendNotification(sub, payload, opts));
-  const url = `${ownerUrl(config, client)}${path}`;
+  const url = `${appUrl(config, client)}${path}`;
   const payload = JSON.stringify({ title: String(title).slice(0, 80), body: String(body).slice(0, 180), tag: tag || 'call', url });
   const opts = { TTL: 6 * 3600, urgency: /Emergency|🚨/.test(title) ? 'high' : 'normal', vapidDetails: { subject: config.push.subject, publicKey: config.push.publicKey, privateKey: config.push.privateKey } };
   let sent = 0; const gone = [];

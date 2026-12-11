@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0D1621">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AfterHours">
+<link rel="apple-touch-icon" href="/app/icon-192.png">
+<link rel="icon" href="/app/icon-192.png">
+<title>AfterHours</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&display=swap">
+<style>
+:root{
+  --bg:#0D1621;--surface:#132131;--raise:#1A2C40;--line:#25394F;--fg:#ECF1F5;--muted:#93A5B6;
+  --heat:#FF8A3D;--on-heat:#1C0D02;--ok:#74E0A9;--crit:#FF9488;--cool:#5CC8FF;--amber:#FFC266;
+  --font:'Archivo','Segoe UI',system-ui,sans-serif;color-scheme:dark;
+  --safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);font-size:16px;line-height:1.45}
+body{min-height:100dvh;padding-top:var(--safe-t)}
+button,input,textarea,select{font:inherit;color:inherit}
+a{color:var(--cool)}
+:focus-visible{outline:3px solid var(--cool);outline-offset:2px;border-radius:8px}
+.wrap{max-width:560px;margin:0 auto;padding:0 16px calc(96px + var(--safe-b))}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:5;background:linear-gradient(var(--bg) 70%,rgba(13,22,33,0));padding:12px 0 10px;display:flex;align-items:center;gap:10px}
+.top h1{margin:0;font-size:17px;font-weight:800;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.live{width:9px;height:9px;border-radius:50%;background:var(--ok);flex:none}
+.live.off{background:var(--muted)}
+.iconbtn{appearance:none;border:0;background:var(--surface);width:40px;height:40px;border-radius:12px;display:grid;place-items:center;cursor:pointer;flex:none}
+.iconbtn svg{width:20px;height:20px;stroke:var(--fg);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* tabs */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:8;background:rgba(13,22,33,.94);backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:6px 6px calc(6px + var(--safe-b));display:flex;justify-content:center}
+.tabs .in{display:flex;max-width:560px;width:100%}
+.tab{appearance:none;border:0;background:none;flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;color:var(--muted);font-size:11.5px;font-weight:700;cursor:pointer;position:relative}
+.tab svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tab[aria-current="page"]{color:var(--fg)}
+.tab[aria-current="page"] svg{stroke:var(--heat)}
+.tab .pip{position:absolute;top:3px;left:calc(50% + 8px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--crit);color:#2A0C08;font-size:11px;font-weight:900;display:grid;place-items:center}
+
+/* type */
+h2{font-size:15px;font-weight:800;margin:26px 0 10px;display:flex;align-items:baseline;gap:8px}
+h2 small{font-weight:600;color:var(--muted);font-size:13.5px}
+.muted{color:var(--muted)}
+.big{font-weight:850;font-stretch:72%;font-variation-settings:'wdth' 72;line-height:.95;letter-spacing:-.01em}
+
+/* Today: next job and the day rail */
+.hello{margin:6px 0 0;color:var(--muted);font-size:15px}
+.next{margin-top:14px;padding:18px 18px 16px;background:var(--surface);border-radius:20px;position:relative;overflow:hidden}
+.next .when{font-size:clamp(56px,17vw,84px);color:var(--fg)}
+.next .when span{color:var(--heat)}
+.next .who{font-size:21px;font-weight:800;margin-top:8px}
+.next .what{color:var(--muted);margin-top:2px}
+.next .acts{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.next.none .when{font-size:44px;color:var(--muted)}
+.rail{margin-top:18px;position:relative;padding-left:62px}
+.rail::before{content:'';position:absolute;left:52px;top:4px;bottom:4px;width:2px;background:var(--line);border-radius:2px}
+.slot{position:relative;padding:8px 0 14px}
+.slot .t{position:absolute;left:-62px;top:8px;width:50px;text-align:right;font-size:15px;font-weight:800;font-stretch:75%;font-variation-settings:'wdth' 75;color:var(--muted)}
+.slot::before{content:'';position:absolute;left:-14px;top:15px;width:10px;height:10px;border-radius:50%;background:var(--bg);border:2px solid var(--muted)}
+.slot.booked::before{background:var(--ok);border-color:var(--ok)}
+.slot.past{opacity:.5}
+.now{position:relative;height:0;margin:2px 0 10px}
+.now::before{content:'';position:absolute;left:-12px;right:0;top:0;height:2px;background:var(--heat)}
+.now span{position:absolute;left:-62px;top:-20px;width:50px;text-align:right;font-size:12px;font-weight:900;color:var(--heat)}
+
+/* rows */
+.list{display:flex;flex-direction:column;gap:2px;background:var(--line);border-radius:16px;overflow:hidden}
+.row{appearance:none;border:0;text-align:left;width:100%;background:var(--surface);padding:13px 14px;display:flex;gap:12px;align-items:center;cursor:pointer;color:inherit}
+.row:active{background:var(--raise)}
+.row .dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--muted)}
+.row .dot.booked{background:var(--ok)}.row .dot.callback{background:var(--heat)}.row .dot.emergency{background:var(--crit)}.row .dot.priority{background:var(--amber)}
+.row .main{flex:1;min-width:0}
+.row b{display:block;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .sub{display:block;font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .side{flex:none;font-size:13px;color:var(--muted);text-align:right;font-weight:700}
+.row.done b{color:var(--muted);text-decoration:line-through}
+.alert{background:rgba(255,148,136,.12);border:1px solid var(--crit);border-radius:16px;padding:14px;margin-top:14px;display:flex;flex-direction:column;gap:10px}
+.alert b{color:var(--crit)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.stat{background:var(--surface);border-radius:14px;padding:10px 12px}
+.stat .n{font-size:30px}
+.stat span{display:block;font-size:12.5px;color:var(--muted);font-weight:600}
+.empty{color:var(--muted);padding:18px 4px;font-size:15px}
+
+/* buttons */
+.btn{appearance:none;border:0;cursor:pointer;font-weight:800;font-size:15px;min-height:46px;padding:0 16px;border-radius:14px;background:var(--raise);color:var(--fg);display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.btn.primary{background:var(--heat);color:var(--on-heat)}
+.btn.danger{background:rgba(255,148,136,.14);color:var(--crit)}
+.btn.wide{width:100%}
+.btn:disabled{opacity:.55}
+.btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+
+/* inbox controls */
+.seg{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+.seg button{appearance:none;border:1px solid var(--line);background:none;border-radius:99px;padding:7px 13px;font-weight:700;font-size:14px;white-space:nowrap;cursor:pointer;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.search{width:100%;min-height:46px;border-radius:14px;border:1px solid var(--line);background:var(--surface);padding:0 14px;margin:6px 0 10px;font-size:16px}
+
+/* calendar */
+.week{display:grid;grid-template-columns:auto repeat(7,1fr) auto;gap:4px;align-items:center;margin-top:8px}
+.wd{appearance:none;border:0;background:none;border-radius:14px;padding:8px 0;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;color:var(--muted)}
+.wd b{font-size:20px;font-weight:850;font-stretch:75%;font-variation-settings:'wdth' 75;color:var(--fg)}
+.wd small{font-size:11.5px;font-weight:700}
+.wd i{display:block;height:6px;width:6px;border-radius:50%;background:transparent}
+.wd i.has{background:var(--ok)}
+.wd.today b{color:var(--heat)}
+.wd[aria-pressed="true"]{background:var(--surface)}
+.wd.closed b{color:var(--muted);text-decoration:line-through}
+.dayhead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:18px 0 10px}
+.dayhead b{font-size:22px;font-weight:850}
+
+/* customers */
+.av{flex:none;width:40px;height:40px;border-radius:50%;background:var(--raise);display:grid;place-items:center;font-weight:850;font-size:15px}
+
+/* more */
+.panel{background:var(--surface);border-radius:16px;padding:14px;margin-top:10px;display:flex;flex-direction:column;gap:10px}
+.panel p{margin:0}
+.panel .acts{display:flex;gap:8px;flex-wrap:wrap}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.tiles div{background:var(--raise);border-radius:12px;padding:10px 12px}
+.tiles .n{font-size:28px}
+.tiles span{display:block;font-size:12.5px;color:var(--muted);font-weight:600}
+
+/* fab */
+.fab{position:fixed;right:max(16px,calc(50% - 264px));bottom:calc(84px + var(--safe-b));z-index:7;width:58px;height:58px;border-radius:18px;border:0;background:var(--heat);color:var(--on-heat);display:grid;place-items:center;cursor:pointer;box-shadow:0 10px 30px rgba(255,138,61,.35)}
+.fab svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:2.6;stroke-linecap:round}
+
+/* sheet */
+.scrim{position:fixed;inset:0;z-index:20;background:rgba(3,7,12,.6);opacity:0;transition:opacity .2s}
+.scrim.open{opacity:1}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;max-height:92dvh;overflow:auto;background:var(--surface);border-radius:22px 22px 0 0;padding:10px 16px calc(20px + var(--safe-b));transform:translateY(100%);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.sheet.open{transform:none}
+.sheet .in{max-width:560px;margin:0 auto}
+.grab{width:42px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
+.sheet h3{margin:4px 0 2px;font-size:24px;font-weight:850;line-height:1.15}
+.sheet .kind{font-size:14px;font-weight:800}
+.kv{display:flex;flex-direction:column;gap:10px;margin:14px 0}
+.kv div{display:flex;gap:12px;align-items:flex-start}
+.kv svg{flex:none;width:20px;height:20px;stroke:var(--muted);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-top:2px}
+.actgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
+.actgrid .btn{flex-direction:column;min-height:70px;font-size:13.5px;gap:4px}
+.actgrid .btn svg{width:22px;height:22px}
+.field{display:flex;flex-direction:column;gap:5px;margin-top:12px;font-size:14px;font-weight:700;color:var(--muted)}
+.field input,.field textarea{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:10px 12px;font-size:16px;font-weight:500;color:var(--fg)}
+.field textarea{min-height:84px;resize:vertical}
+.ferr{color:var(--crit);font-size:13px;font-weight:700}
+.check{display:flex;align-items:center;gap:10px;margin-top:12px;font-weight:600}
+.check input{width:22px;height:22px;accent-color:var(--heat)}
+.slotdays{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none}
+.slotdays button{flex:none;appearance:none;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:6px 10px;cursor:pointer;text-align:center;min-width:62px}
+.slotdays button b{display:block;font-size:18px;font-stretch:75%;font-variation-settings:'wdth' 75}
+.slotdays button small{font-size:11.5px;color:var(--muted);font-weight:700}
+.slotdays button[aria-pressed="true"]{border-color:var(--heat)}
+.slottimes{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.slottimes button{appearance:none;border:1px solid var(--line);background:var(--bg);border-radius:12px;min-height:48px;font-weight:800;cursor:pointer}
+.slottimes button[aria-pressed="true"]{background:var(--heat);color:var(--on-heat);border-color:var(--heat)}
+.hist{display:flex;flex-direction:column;gap:12px;margin-top:6px;border-left:2px solid var(--line);padding-left:14px}
+.hist div{font-size:14.5px}
+.hist small{display:block;color:var(--muted);font-size:12.5px;font-weight:700}
+.toast{position:fixed;left:50%;bottom:calc(92px + var(--safe-b));transform:translateX(-50%);z-index:30;background:var(--fg);color:var(--bg);font-weight:700;padding:12px 16px;border-radius:14px;max-width:min(92vw,520px);box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.err{margin-top:30px;background:var(--surface);border-radius:16px;padding:18px}
+@media (prefers-reduced-motion:reduce){.sheet,.scrim{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <span class="live" id="live" title="Receptionist status"></span>
+    <h1 id="shopName">AfterHours</h1>
+    <button class="iconbtn" id="refresh" aria-label="Refresh"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
+  </header>
+  <main id="view" aria-live="polite"></main>
+</div>
+
+<button class="fab" id="fab" aria-label="Add a job" hidden><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+
+<nav class="tabs" aria-label="Sections"><div class="in">
+  <button class="tab" data-tab="today"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Today</button>
+  <button class="tab" data-tab="inbox"><svg viewBox="0 0 24 24"><path d="M4 13h4l2 3h4l2-3h4"/><path d="M5 5h14l1 8v6H4v-6z"/></svg>Inbox<span class="pip" id="inboxPip" hidden></span></button>
+  <button class="tab" data-tab="calendar"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendar</button>
+  <button class="tab" data-tab="customers"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c.8-3.5 3.3-5 6-5s5.2 1.5 6 5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 15c1.3.8 2.2 2.4 2.5 5"/></svg>Customers</button>
+  <button class="tab" data-tab="more"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>More</button>
+</div></nav>
+
+<div class="scrim" id="scrim" hidden></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden><div class="in"><div class="grab" aria-hidden="true"></div><div id="sheetBody"></div></div></section>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const parts = location.pathname.split('/');
+  const id = decodeURIComponent(parts[2] || ''), key = new URLSearchParams(location.search).get('key') || '';
+  let data = null, customers = null, tab = 'today', inboxFilter = 'all', inboxQuery = '', custQuery = '', calDay = null, calWeekStart = null;
+
+  // ---- helpers
+  const el = (tag, attrs = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(attrs || {})) { if (v == null || v === false) continue; if (k === 'text') n.textContent = v; else if (k === 'class') n.className = v; else if (k === 'html') n.innerHTML = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v === true ? '' : v); } n.append(...kids.flat().filter((x) => x != null && x !== false)); return n; };
+  const ICON = {
+    phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+    text: '<path d="M4 5h16v11H8l-4 4z"/>', map: '<path d="M12 21s-7-6.3-7-12a7 7 0 0 1 14 0c0 5.7-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', move: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M12 13v5M9.5 15.5L12 18l2.5-2.5"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>', star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
+    note: '<path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h6"/>', plus: '<path d="M12 5v14M5 12h14"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18"/>',
+  };
+  const svg = (name) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.innerHTML = ICON[name] || ''; return s; };
+  async function api(method, path, body) {
+    const r = await fetch(path, { method, headers: { 'x-owner-key': key, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(j.error || (j.errors ? Object.values(j.errors).join(' ') : `Something went wrong (${r.status}). Try again.`)); e.errors = j.errors; e.status = r.status; throw e; }
+    return j;
+  }
+  let toastTimer;
+  function toast(msg) { document.querySelector('.toast')?.remove(); const t = el('div', { class: 'toast', role: 'status', text: msg }); document.body.append(t); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), 4200); }
+  const tz = () => data?.shop?.timezone || 'America/New_York';
+  const loc = () => data?.shop?.locale || 'en-US';
+  const fmt = (iso, o) => new Intl.DateTimeFormat(loc(), { timeZone: tz(), ...o }).format(new Date(iso));
+  const dayKey = (d) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: tz(), year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(d)).map((x) => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}`; };
+  const timeOf = (iso) => fmt(iso, { hour: 'numeric', minute: '2-digit' }).replace(':00', '');
+  const ago = (iso) => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); if (m < 1) return 'now'; if (m < 60) return `${m}m`; const h = Math.round(m / 60); if (h < 24) return `${h}h`; const d = Math.round(h / 24); return d < 7 ? `${d}d` : fmt(iso, { month: 'short', day: 'numeric' }); };
+  const pretty = (n) => { const m = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(n || ''); return m ? `(${m[1]}) ${m[2]}-${m[3]}` : (n || ''); };
+  const initials = (s) => (String(s || '').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('') || '#').toUpperCase();
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const mapsUrl = (a) => (isIOS ? `https://maps.apple.com/?q=${encodeURIComponent(a)}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a)}`);
+  const allItems = () => { const seen = new Set(); return [...(data.items || []), ...(data.calendar || [])].filter((b) => !seen.has(b.id) && seen.add(b.id)); };
+  const findItem = (iid) => allItems().find((b) => b.id === iid);
+  const kindOf = (b) => (b.kind === 'booking' ? 'booked' : b.urgency === 'Emergency' ? 'emergency' : b.urgency === 'Priority' ? 'priority' : 'callback');
+
+  // ---- data
+  async function load(quiet) {
+    try {
+      data = await api('GET', `/api/owner/${encodeURIComponent(id)}`);
+      $('#shopName').textContent = data.shop.business;
+      $('#live').className = data.shop.status === 'active' ? 'live' : 'live off';
+      $('#live').title = data.shop.status === 'active' ? 'Receptionist is answering' : 'Receptionist is not answering';
+      document.title = `${data.shop.business} · AfterHours`;
+      render();
+      openFromHash();
+    } catch (e) {
+      if (!quiet || !data) $('#view').replaceChildren(el('div', { class: 'err' }, el('b', { text: e.status === 404 ? 'This app link is not valid.' : 'Can\'t load right now.' }), el('p', { class: 'muted', text: e.status === 404 ? 'Open the link from your latest AfterHours email, or ask for a new one on the website.' : e.message })));
+    }
+  }
+
+  // ---- views
+  function render() {
+    if (!data) return;
+    for (const b of document.querySelectorAll('.tab')) b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');
+    const open = (data.items || []).filter((b) => b.kind === 'message' && !b.done_at).length;
+    $('#inboxPip').hidden = !open; $('#inboxPip').textContent = open > 9 ? '9+' : String(open);
+    $('#fab').hidden = !(tab === 'today' || tab === 'calendar' || tab === 'customers');
+    const v = { today: vToday, inbox: vInbox, calendar: vCalendar, customers: vCustomers, more: vMore }[tab]();
+    $('#view').replaceChildren(v);
+  }
+
+  function itemRow(b) {
+    const k = kindOf(b), visit = b.kind === 'booking';
+    return el('button', { class: `row${b.done_at ? ' done' : ''}`, onclick: () => openItem(b.id) },
+      el('span', { class: `dot ${k}` }),
+      el('span', { class: 'main' }, el('b', { text: b.caller_name || pretty(b.caller_phone) || 'Customer' }), el('span', { class: 'sub', text: visit ? `${fmt(b.slot_start, { weekday: 'short' })} ${timeOf(b.slot_start)}, ${b.issue || 'Visit'}` : (b.issue || 'Left a message') })),
+      el('span', { class: 'side', text: visit ? '' : ago(b.created_at) }));
+  }
+  function callRow(c) {
+    return el('button', { class: 'row', onclick: () => openCall(c.id) },
+      el('span', { class: `dot ${c.brief?.kind === 'booked' ? 'booked' : c.brief?.kind === 'emergency' ? 'emergency' : c.brief?.kind === 'callback' ? 'callback' : ''}` }),
+      el('span', { class: 'main' }, el('b', { text: c.brief?.title || pretty(c.caller_phone) }), el('span', { class: 'sub', text: c.brief?.body || c.summary || '' })),
+      el('span', { class: 'side', text: ago(c.created_at) }));
+  }
+
+  function vToday() {
+    const now = Date.now(), today = dayKey(now);
+    const visits = allItems().filter((b) => b.kind === 'booking').sort((a, b) => a.slot_start.localeCompare(b.slot_start));
+    const upcoming = visits.filter((b) => Date.parse(b.slot_start) + (data.windowHours || 2) * 3600e3 > now && !b.done_at);
+    const next = upcoming[0];
+    const emergencies = (data.items || []).filter((b) => b.kind === 'message' && b.urgency === 'Emergency' && !b.done_at);
+    const callbacks = (data.items || []).filter((b) => b.kind === 'message' && b.urgency !== 'Emergency' && !b.done_at).sort((a, b) => b.created_at.localeCompare(a.created_at));
+    const todays = visits.filter((b) => dayKey(b.slot_start) === today);
+    const h = Number(fmt(now, { hour: 'numeric', hour12: false }));
+    const out = el('div', {});
+    out.append(el('p', { class: 'hello', text: `${h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'}, ${data.shop.contact || 'there'}. ${fmt(now, { weekday: 'long', month: 'long', day: 'numeric' })}.` }));
+    if (emergencies.length) out.append(el('div', { class: 'alert', role: 'alert' }, el('b', { text: emergencies.length === 1 ? '1 emergency to call back' : `${emergencies.length} emergencies to call back` }), el('div', { class: 'list' }, emergencies.map(itemRow))));
+    // the one big thing: the next job
+    if (next) {
+      const t = timeOf(next.slot_start), m = /^(.*?)(\s?[AP]M)?$/i.exec(t);
+      const isToday = dayKey(next.slot_start) === today, tomorrow = dayKey(now + 864e5) === dayKey(next.slot_start);
+      out.append(el('section', { class: 'next' },
+        el('div', { class: 'muted', text: `Next job, ${isToday ? 'today' : tomorrow ? 'tomorrow' : fmt(next.slot_start, { weekday: 'long', month: 'short', day: 'numeric' })}` }),
+        el('div', { class: 'when big' }, document.createTextNode(m[1]), m[2] ? el('span', { text: m[2].trim() }) : null),
+        el('div', { class: 'who', text: next.caller_name || pretty(next.caller_phone) }),
+        el('div', { class: 'what', text: [next.issue, next.address].filter(Boolean).join(', ') }),
+        el('div', { class: 'acts' },
+          next.caller_phone ? el('a', { class: 'btn primary', href: `tel:${next.caller_phone}` }, svg('phone'), 'Call') : null,
+          next.address ? el('a', { class: 'btn', href: mapsUrl(next.address), target: '_blank', rel: 'noopener' }, svg('map'), 'Directions') : null,
+          el('button', { class: 'btn', onclick: () => openItem(next.id) }, 'Details'))));
+    } else {
+      out.append(el('section', { class: 'next none' }, el('div', { class: 'when big', text: 'No jobs yet' }), el('div', { class: 'what', text: 'New bookings appear here the moment a call ends.' })));
+    }
+    out.append(el('div', { class: 'stats' },
+      el('div', { class: 'stat' }, el('div', { class: 'n big', text: String(todays.length) }), el('span', { text: todays.length === 1 ? 'job today' : 'jobs today' })),
+      el('div', { class: 'stat' }, el('div', { class: 'n big', text: String(callbacks.length + emergencies.length) }), el('span', { text: 'to call back' })),
+      el('div', { class: 'stat' }, el('div', { class: 'n big', text: String(data.results?.thisMonth?.booked ?? 0) }), el('span', { text: 'booked this month' }))));
+    // the day rail
+    if (todays.length) {
+      out.append(el('h2', {}, 'Today'));
+      const rail = el('div', { class: 'rail' });
+      let nowDrawn = false;
+      for (const b of todays) {
+        if (!nowDrawn && Date.parse(b.slot_start) > now) { rail.append(el('div', { class: 'now' }, el('span', { text: 'now' }))); nowDrawn = true; }
+        const past = Date.parse(b.slot_start) + (data.windowHours || 2) * 3600e3 < now;
+        rail.append(el('div', { class: `slot booked${past ? ' past' : ''}` }, el('span', { class: 't', text: timeOf(b.slot_start) }), el('div', { class: 'list' }, itemRow(b))));
+      }
+      if (!nowDrawn) rail.append(el('div', { class: 'now' }, el('span', { text: 'now' })));
+      out.append(rail);
+    }
+    out.append(el('h2', {}, 'Call back', el('small', { text: callbacks.length ? String(callbacks.length) : '' })));
+    out.append(callbacks.length ? el('div', { class: 'list' }, callbacks.slice(0, 6).map(itemRow)) : el('p', { class: 'empty', text: 'Nobody waiting for a call back.' }));
+    const calls = (data.calls || []).slice(0, 3);
+    if (calls.length) out.append(el('h2', {}, 'Latest calls'), el('div', { class: 'list' }, calls.map(callRow)), el('p', {}, el('button', { class: 'btn wide', style: 'margin-top:10px', onclick: () => go('inbox') }, 'See every call')));
+    return out;
+  }
+
+  function vInbox() {
+    const out = el('div', {});
+    out.append(el('input', { class: 'search', type: 'search', placeholder: 'Search names, numbers, problems', value: inboxQuery, 'aria-label': 'Search the inbox', oninput: (e) => { inboxQuery = e.target.value; const pos = e.target.selectionStart; render(); const s = $('.search'); s.focus(); s.setSelectionRange(pos, pos); } }));
+    const filters = [['all', 'All'], ['booked', 'Bookings'], ['callback', 'Call backs'], ['urgent', 'Urgent'], ['calls', 'Calls']];
+    out.append(el('div', { class: 'seg', role: 'group', 'aria-label': 'Filter' }, filters.map(([k, label]) => el('button', { 'aria-pressed': String(inboxFilter === k), onclick: () => { inboxFilter = k; render(); } }, label))));
+    const q = inboxQuery.trim().toLowerCase();
+    const match = (...vals) => !q || vals.some((v) => String(v || '').toLowerCase().includes(q));
+    let entries = [];
+    if (inboxFilter !== 'calls') {
+      entries = (data.items || []).filter((b) => {
+        if (inboxFilter === 'booked' && b.kind !== 'booking') return false;
+        if (inboxFilter === 'callback' && b.kind !== 'message') return false;
+        if (inboxFilter === 'urgent' && !(b.urgency === 'Emergency' || b.urgency === 'Priority')) return false;
+        return match(b.caller_name, b.caller_phone, pretty(b.caller_phone), b.issue, b.address);
+      }).map((b) => ({ at: b.created_at, node: itemRow(b) }));
+    }
+    if (inboxFilter === 'all' || inboxFilter === 'calls') {
+      entries.push(...(data.calls || []).filter((c) => match(c.caller_phone, pretty(c.caller_phone), c.summary, c.brief?.title, c.brief?.body)).filter((c) => inboxFilter === 'calls' || c.brief?.kind === 'info' || c.brief?.kind === 'hangup' || c.brief?.kind === 'changed').map((c) => ({ at: c.created_at, node: callRow(c) })));
+    }
+    entries.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    out.append(entries.length ? el('div', { class: 'list' }, entries.slice(0, 120).map((x) => x.node)) : el('p', { class: 'empty', text: q ? `Nothing matches "${inboxQuery}".` : 'Nothing here yet. Calls and bookings appear the moment each call ends.' }));
+    return out;
+  }
+
+  function vCalendar() {
+    const out = el('div', {}), today = dayKey(Date.now());
+    if (!calDay) calDay = today;
+    const startDow = ['GB', 'AU', 'IN'].includes(data.shop.country) ? 1 : 0;
+    if (!calWeekStart) { const d = new Date(`${calDay}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() - startDow + 7) % 7)); calWeekStart = d.toISOString().slice(0, 10); }
+    const visits = allItems().filter((b) => b.kind === 'booking');
+    const byDay = new Map(); for (const b of visits) { const k = dayKey(b.slot_start); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(b); }
+    const closed = (k) => (data.settings?.closed || []).find((c) => c.from <= k && k <= (c.to || c.from));
+    const shift = (n) => { const d = new Date(`${calWeekStart}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n * 7); calWeekStart = d.toISOString().slice(0, 10); const s = new Date(`${calWeekStart}T12:00:00Z`); s.setUTCDate(s.getUTCDate() + ((new Date(`${calDay}T12:00:00Z`).getUTCDay() - startDow + 7) % 7)); calDay = s.toISOString().slice(0, 10); render(); };
+    const week = el('div', { class: 'week' }, el('button', { class: 'iconbtn', 'aria-label': 'Previous week', onclick: () => shift(-1) }, el('span', { text: '‹' })));
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(`${calWeekStart}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + i); const k = d.toISOString().slice(0, 10);
+      week.append(el('button', { class: `wd${k === today ? ' today' : ''}${closed(k) ? ' closed' : ''}`, 'aria-pressed': String(k === calDay), 'aria-label': new Intl.DateTimeFormat(loc(), { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' }).format(d), onclick: () => { calDay = k; render(); } },
+        el('small', { text: new Intl.DateTimeFormat(loc(), { weekday: 'narrow', timeZone: 'UTC' }).format(d) }), el('b', { text: String(d.getUTCDate()) }), el('i', { class: byDay.has(k) ? 'has' : '' })));
+    }
+    week.append(el('button', { class: 'iconbtn', 'aria-label': 'Next week', onclick: () => shift(1) }, el('span', { text: '›' })));
+    out.append(week);
+    const sel = new Date(`${calDay}T12:00:00Z`), list = (byDay.get(calDay) || []).sort((a, b) => a.slot_start.localeCompare(b.slot_start)), off = closed(calDay);
+    out.append(el('div', { class: 'dayhead' }, el('b', { text: calDay === today ? 'Today' : new Intl.DateTimeFormat(loc(), { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(sel) }), el('span', { class: 'muted', text: list.length ? `${list.length} ${list.length === 1 ? 'job' : 'jobs'}` : '' })));
+    if (off) out.append(el('p', { class: 'empty', text: `Closed${off.note ? `: ${off.note}` : ''}. The receptionist won't book this day.` }));
+    out.append(list.length ? el('div', { class: 'list' }, list.map(itemRow)) : el('p', { class: 'empty', text: calDay < today ? 'No jobs this day.' : 'No jobs yet. Tap + to add one.' }));
+    return out;
+  }
+
+  function vCustomers() {
+    const out = el('div', {});
+    out.append(el('input', { class: 'search', type: 'search', placeholder: 'Search customers', value: custQuery, 'aria-label': 'Search customers', oninput: (e) => { custQuery = e.target.value; const pos = e.target.selectionStart; render(); const s = $('.search'); s.focus(); s.setSelectionRange(pos, pos); } }));
+    if (!customers) { out.append(el('p', { class: 'empty', text: 'Loading customers…' })); loadCustomers(); return out; }
+    const q = custQuery.trim().toLowerCase();
+    const list = customers.filter((c) => !q || [c.name, c.phone, c.pretty, c.address, c.note].some((v) => String(v || '').toLowerCase().includes(q)));
+    out.append(el('p', { class: 'muted', style: 'margin:0 0 10px;font-size:14px', text: `${customers.length} ${customers.length === 1 ? 'customer' : 'customers'}, from every call and booking.` }));
+    out.append(list.length ? el('div', { class: 'list' }, list.slice(0, 200).map((c) => el('button', { class: 'row', onclick: () => openCustomer(c.phone) },
+      el('span', { class: 'av', text: initials(c.name || '') }),
+      el('span', { class: 'main' }, el('b', { text: c.name || c.pretty }), el('span', { class: 'sub', text: [c.upcoming ? `Booked ${fmt(c.upcoming.slot_start, { weekday: 'short', month: 'short', day: 'numeric' })}` : null, c.visits ? `${c.visits} ${c.visits === 1 ? 'visit' : 'visits'}` : null, c.address].filter(Boolean).join(', ') || c.pretty })),
+      el('span', { class: 'side', text: c.last ? ago(c.last) : '' }))))
+      : el('p', { class: 'empty', text: q ? `No customer matches "${custQuery}".` : 'Customers appear here after their first call.' }));
+    return out;
+  }
+  async function loadCustomers() { try { const r = await api('GET', `/api/owner/${encodeURIComponent(id)}/customers`); customers = r.customers; if (tab === 'customers') render(); } catch (e) { toast(e.message); } }
+
+  function vMore() {
+    const out = el('div', {}), r = data.results?.thisMonth, money = (n) => new Intl.NumberFormat(loc(), { style: 'currency', currency: data.results?.currency || 'USD', maximumFractionDigits: 0 }).format(n);
+    out.append(el('h2', {}, 'Notifications'), pushPanel());
+    if (r) out.append(el('h2', {}, data.results.label), el('div', { class: 'panel' }, el('div', { class: 'tiles' },
+      el('div', {}, el('div', { class: 'n big', text: String(r.calls) }), el('span', { text: 'calls answered' })),
+      el('div', {}, el('div', { class: 'n big', text: String(r.afterHours) }), el('span', { text: 'after hours or busy' })),
+      el('div', {}, el('div', { class: 'n big', text: String(r.booked) }), el('span', { text: 'jobs booked' })),
+      el('div', {}, el('div', { class: 'n big', text: r.value ? money(r.value) : '–' }), el('span', { text: r.value ? 'in booked work' : 'add your average job value' })))));
+    if (data.bookingPage?.url) out.append(el('h2', {}, 'Your booking page'), el('div', { class: 'panel' }, el('p', { class: 'muted', text: 'Customers book online in the same open times. Share it on Google, Facebook and your website.' }),
+      el('div', { class: 'acts' }, el('button', { class: 'btn primary', onclick: async () => { try { if (navigator.share) await navigator.share({ title: data.shop.business, url: data.bookingPage.url }); else { await navigator.clipboard.writeText(data.bookingPage.url); toast('Booking link copied.'); } api('POST', `/api/owner/${encodeURIComponent(id)}/settings`, { bookingLinkShared: true }).catch(() => {}); } catch { /* cancelled */ } } }, 'Share link'),
+        el('a', { class: 'btn', href: data.bookingPage.url, target: '_blank', rel: 'noopener' }, 'Open'))));
+    out.append(el('h2', {}, 'Your receptionist'), el('div', { class: 'panel' },
+      el('p', { class: 'muted', text: data.shop.phoneNumber ? `Answering on ${pretty(data.shop.phoneNumber)}.` : 'Getting your number ready.' }),
+      el('div', { class: 'acts' }, el('button', { class: 'btn', onclick: testCall }, svg('phone'), 'Call me to test it'), data.shop.phoneNumber ? el('a', { class: 'btn', href: `tel:${data.shop.phoneNumber}` }, 'Call it now') : null)));
+    out.append(el('h2', {}, 'Settings and everything else'), el('div', { class: 'panel' },
+      el('p', { class: 'muted', text: 'Voice and greeting, hours and days off, services and fees, texts, campaigns, billing, connected tools and practice calls.' }),
+      el('a', { class: 'btn wide', href: `/my/${encodeURIComponent(id)}?key=${encodeURIComponent(key)}#settingsSection` }, 'Open settings')));
+    return out;
+  }
+
+  // ---- notifications and install
+  let swReg = null, installPrompt = null;
+  const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const b64 = (s) => { const p = '='.repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, (ch) => ch.charCodeAt(0)); };
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').then((r) => { swReg = r; if (tab === 'more') render(); }).catch(() => {});
+    navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.type === 'open') { history.replaceState(null, '', new URL(e.data.url).hash || location.hash); load(true); } });
+  }
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; if (tab === 'more') render(); });
+  let pushOn = false;
+  async function refreshPushState() { try { const s = swReg && await swReg.pushManager.getSubscription(); const on = Boolean(s) && Notification.permission === 'granted'; if (on !== pushOn) { pushOn = on; if (tab === 'more') render(); } } catch { /* ignore */ } }
+  function pushPanel() {
+    refreshPushState();
+    const canPush = Boolean(data.app?.pushKey) && pushSupported();
+    const p = el('div', { class: 'panel' });
+    if (isIOS && !standalone()) p.append(el('p', { text: 'To get pop-ups on iPhone, tap the Share button, then "Add to Home Screen". Open AfterHours from your home screen and turn them on here.' }));
+    else if (!canPush) p.append(el('p', { class: 'muted', text: data.app?.pushKey ? 'This browser can\'t show notifications. Try Chrome on Android, or add the app to your iPhone home screen.' : 'Notifications aren\'t set up on this server yet.' }));
+    else p.append(el('p', { text: pushOn ? 'On. You get a pop-up the moment each call ends.' : 'Get a pop-up the moment each call ends: who called, what they need, and when they\'re booked.' }));
+    const acts = el('div', { class: 'acts' });
+    if (installPrompt && !standalone()) acts.append(el('button', { class: 'btn', onclick: async () => { installPrompt.prompt(); await installPrompt.userChoice.catch(() => {}); installPrompt = null; render(); } }, 'Install app'));
+    if (canPush && !(isIOS && !standalone())) acts.append(pushOn
+      ? el('button', { class: 'btn', onclick: pushOff }, 'Turn off on this phone')
+      : el('button', { class: 'btn primary', onclick: pushOnClick }, 'Turn on notifications'));
+    if (acts.childElementCount) p.append(acts);
+    return p;
+  }
+  async function pushOnClick(ev) {
+    const btn = ev.currentTarget; btn.disabled = true;
+    try {
+      if (!swReg) swReg = await navigator.serviceWorker.register('/sw.js');
+      if (await Notification.requestPermission() !== 'granted') throw new Error('Notifications are blocked. Allow them for this app in your phone\'s settings, then try again.');
+      const sub = (await swReg.pushManager.getSubscription()) || await swReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(data.app.pushKey) });
+      await api('POST', `/api/owner/${encodeURIComponent(id)}/push`, { subscription: sub.toJSON(), label: navigator.userAgent.slice(0, 60) });
+      pushOn = true; toast('Notifications are on. A test pop-up is on its way.');
+    } catch (e) { toast(e.message); }
+    render();
+  }
+  async function pushOff() {
+    const s = swReg && await swReg.pushManager.getSubscription();
+    if (s) { await api('DELETE', `/api/owner/${encodeURIComponent(id)}/push`, { endpoint: s.endpoint }).catch(() => {}); await s.unsubscribe().catch(() => {}); }
+    pushOn = false; toast('Notifications are off on this phone.'); render();
+  }
+  async function testCall() { try { const r = await api('POST', `/api/owner/${encodeURIComponent(id)}/test-call`, {}); toast(`Your receptionist is calling ${r.to}. Pretend you're a customer.`); } catch (e) { toast(e.message); } }
+
+  // ---- sheets
+  let lastFocus = null;
+  function openSheet(...nodes) {
+    lastFocus = document.activeElement;
+    $('#sheetBody').replaceChildren(...nodes);
+    $('#scrim').hidden = false; $('#sheet').hidden = false;
+    requestAnimationFrame(() => { $('#scrim').classList.add('open'); $('#sheet').classList.add('open'); ($('#sheet').querySelector('button, a, input, textarea') || $('#sheet')).focus(); });
+  }
+  function closeSheet() {
+    $('#scrim').classList.remove('open'); $('#sheet').classList.remove('open');
+    setTimeout(() => { $('#scrim').hidden = true; $('#sheet').hidden = true; }, 220);
+    if (location.hash.startsWith('#item-')) history.replaceState(null, '', location.pathname + location.search);
+    lastFocus?.focus?.();
+  }
+  $('#scrim').addEventListener('click', closeSheet);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
+
+  const kv = (icon, text) => (text ? el('div', {}, svg(icon), el('span', { text })) : null);
+  function openItem(iid) {
+    const b = findItem(iid);
+    if (!b) { toast('That item is no longer in the app. It may have been cancelled.'); return; }
+    const visit = b.kind === 'booking', past = visit && Date.parse(b.slot_start) < Date.now(), k = kindOf(b);
+    const kindLabel = { booked: 'Booked visit', emergency: 'Emergency call back', priority: 'Urgent call back', callback: 'Call back' }[k];
+    const color = { booked: 'var(--ok)', emergency: 'var(--crit)', priority: 'var(--amber)', callback: 'var(--heat)' }[k];
+    const acts = el('div', { class: 'actgrid' },
+      b.caller_phone ? el('a', { class: 'btn primary', href: `tel:${b.caller_phone}` }, svg('phone'), 'Call') : null,
+      b.caller_phone ? el('a', { class: 'btn', href: `sms:${b.caller_phone}` }, svg('text'), 'Text') : null,
+      b.address ? el('a', { class: 'btn', href: mapsUrl(b.address), target: '_blank', rel: 'noopener' }, svg('map'), 'Directions') : null,
+      el('button', { class: 'btn', onclick: () => setDone(b, !b.done_at) }, svg('check'), b.done_at ? 'Undo' : visit ? 'Confirmed' : 'Done'),
+      visit && !past ? el('button', { class: 'btn', onclick: () => moveSheet(b) }, svg('move'), 'Move') : null,
+      visit && !past ? el('button', { class: 'btn danger', onclick: () => cancelSheet(b) }, svg('x'), 'Cancel') : null,
+      !visit ? el('button', { class: 'btn', onclick: () => addSheet({ name: b.caller_name, phone: b.caller_phone, issue: b.issue }) }, svg('cal'), 'Book a visit') : null,
+      visit && past && data.settings?.reviewUrl && !b.review_sent_at ? el('button', { class: 'btn', onclick: () => askReview(b) }, svg('star'), 'Ask review') : null);
+    openSheet(
+      el('div', { class: 'kind', style: `color:${color}`, text: kindLabel + (b.done_at ? ', done' : '') }),
+      el('h3', { id: 'sheetTitle', text: b.caller_name || pretty(b.caller_phone) || 'Customer' }),
+      el('div', { class: 'kv' },
+        visit ? kv('clock', b.slot_label) : kv('clock', `Called ${fmt(b.created_at, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`),
+        kv('note', b.issue), kv('map', b.address), kv('phone', pretty(b.caller_phone))),
+      acts,
+      b.caller_phone ? el('button', { class: 'btn wide', style: 'margin-top:10px', onclick: async () => { if (!customers) await loadCustomers(); closeSheet(); setTimeout(() => openCustomer(normalize(b.caller_phone)), 240); } }, svg('user'), 'Customer history') : null);
+  }
+  const normalize = (p) => { const d = String(p || '').replace(/[^\d+]/g, ''); if (d.startsWith('+')) return d; if (data.shop.country === 'US' || data.shop.country === 'CA') return d.length === 10 ? `+1${d}` : d.length === 11 && d[0] === '1' ? `+${d}` : d; return d; };
+  function openCall(cid) {
+    const c = (data.calls || []).find((x) => x.id === cid); if (!c) return;
+    openSheet(el('div', { class: 'kind muted', text: `Call, ${fmt(c.created_at, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` }),
+      el('h3', { id: 'sheetTitle', text: c.brief?.title || pretty(c.caller_phone) }),
+      el('p', { text: c.brief?.body || '' }),
+      c.recording ? el('audio', { controls: true, preload: 'none', src: c.recording, style: 'width:100%;margin:6px 0' }) : null,
+      c.summary ? el('p', { class: 'muted', text: c.summary }) : null,
+      el('div', { class: 'actgrid' }, c.caller_phone ? el('a', { class: 'btn primary', href: `tel:${c.caller_phone}` }, svg('phone'), 'Call back') : null, c.caller_phone ? el('a', { class: 'btn', href: `sms:${c.caller_phone}` }, svg('text'), 'Text') : null,
+        c.brief?.itemId ? el('button', { class: 'btn', onclick: () => openItem(c.brief.itemId) }, 'Open') : null),
+      c.transcript ? el('details', { style: 'margin-top:12px' }, el('summary', { text: 'Read the conversation' }), el('pre', { style: 'white-space:pre-wrap;font:inherit;font-size:14px;color:var(--muted)', text: c.transcript })) : null);
+  }
+  async function setDone(b, done) {
+    try { await api('POST', `/api/owner/${encodeURIComponent(id)}/items/${encodeURIComponent(b.id)}`, { done }); b.done_at = done ? new Date().toISOString() : null; toast(done ? (b.kind === 'booking' ? 'Marked confirmed.' : 'Marked done.') : 'Moved back.'); closeSheet(); render(); }
+    catch (e) { toast(e.message); }
+  }
+  async function askReview(b) {
+    try { await api('POST', `/api/owner/${encodeURIComponent(id)}/items/${encodeURIComponent(b.id)}/review`); b.review_sent_at = new Date().toISOString(); toast(`Review request texted to ${b.caller_name || 'the customer'}.`); closeSheet(); }
+    catch (e) { toast(e.message); }
+  }
+
+  // Pick an open time: days across, windows below.
+  function slotPicker(slots, onPick, selected) {
+    const box = el('div', {}), groups = new Map();
+    for (const s of slots) { const k = dayKey(s.slot_start); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); }
+    let day = selected ? dayKey(selected) : groups.keys().next().value, pick = selected || null;
+    const draw = () => {
+      box.replaceChildren(
+        groups.size ? el('div', { class: 'slotdays', role: 'group', 'aria-label': 'Day' }, [...groups.entries()].map(([k, l]) => el('button', { type: 'button', 'aria-pressed': String(k === day), onclick: () => { day = k; draw(); } }, el('small', { text: fmt(l[0].slot_start, { weekday: 'short' }) }), el('b', { text: fmt(l[0].slot_start, { day: 'numeric' }) }), el('small', { text: fmt(l[0].slot_start, { month: 'short' }) })))) : el('p', { class: 'empty', text: 'No open times in the next three weeks. Change your hours or jobs per window in Settings.' }),
+        el('div', { class: 'slottimes', role: 'group', 'aria-label': 'Time' }, (groups.get(day) || []).map((s) => el('button', { type: 'button', 'aria-pressed': String(pick === s.slot_start), onclick: () => { pick = s.slot_start; onPick(s); draw(); } }, `${timeOf(s.slot_start)} – ${s.label.split(' to ').pop()}`))));
+    };
+    draw(); return box;
+  }
+  const canText = () => Boolean(data.settings?.smsAvailable);
+
+  async function moveSheet(b) {
+    let slots = [];
+    try { slots = (await api('GET', `/api/owner/${encodeURIComponent(id)}/slots?free=${encodeURIComponent(b.slot_start)}`)).slots; } catch (e) { toast(e.message); return; }
+    let chosen = null;
+    const save = el('button', { class: 'btn primary wide', style: 'margin-top:14px', disabled: true }, 'Move visit');
+    const tx = el('input', { type: 'checkbox', checked: canText() });
+    save.addEventListener('click', async () => {
+      save.disabled = true;
+      try { const r = await api('POST', `/api/owner/${encodeURIComponent(id)}/items/${encodeURIComponent(b.id)}/move`, { slot_start: chosen.slot_start, textCustomer: tx.checked }); toast(`Moved to ${r.window}.${r.texted ? ' Customer texted.' : ''}`); closeSheet(); load(true); }
+      catch (e) { toast(e.message); save.disabled = false; }
+    });
+    openSheet(el('h3', { id: 'sheetTitle', text: `Move ${b.caller_name || 'visit'}` }), el('p', { class: 'muted', text: `Now: ${b.slot_label}` }),
+      slotPicker(slots, (s) => { chosen = s; save.disabled = false; }, b.slot_start),
+      canText() ? el('label', { class: 'check' }, tx, 'Text the customer the new time') : null, save);
+  }
+  function cancelSheet(b) {
+    const tx = el('input', { type: 'checkbox', checked: canText() });
+    const go2 = el('button', { class: 'btn danger wide', style: 'margin-top:14px' }, 'Cancel visit');
+    go2.addEventListener('click', async () => {
+      go2.disabled = true;
+      try { const r = await api('POST', `/api/owner/${encodeURIComponent(id)}/items/${encodeURIComponent(b.id)}/cancel`, { textCustomer: tx.checked }); toast(`Visit cancelled.${r.texted ? ' Customer texted.' : ''}`); closeSheet(); load(true); }
+      catch (e) { toast(e.message); go2.disabled = false; }
+    });
+    openSheet(el('h3', { id: 'sheetTitle', text: `Cancel ${b.caller_name || 'this visit'}?` }), el('p', { class: 'muted', text: `${b.slot_label}. The time becomes free for new bookings.` }),
+      canText() ? el('label', { class: 'check' }, tx, 'Text the customer that it\'s cancelled') : null, go2,
+      el('button', { class: 'btn wide', style: 'margin-top:8px', onclick: closeSheet }, 'Keep it'));
+  }
+  async function addSheet(pre = {}) {
+    let slots = [];
+    try { slots = (await api('GET', `/api/owner/${encodeURIComponent(id)}/slots`)).slots; } catch (e) { toast(e.message); return; }
+    if (tab === 'calendar' && calDay && !pre.slot) { const first = slots.find((s) => dayKey(s.slot_start) === calDay); if (first) pre.slot = first.slot_start; }
+    let chosen = pre.slot ? slots.find((s) => s.slot_start === pre.slot) : null;
+    const f = (name, label, attrs = {}) => el('label', { class: 'field' }, label, el(attrs.multiline ? 'textarea' : 'input', { name, value: attrs.multiline ? null : (pre[name] || ''), ...attrs, multiline: null }, attrs.multiline ? (pre[name] || '') : null), el('span', { class: 'ferr', 'data-for': name }));
+    const form = el('form', { novalidate: true },
+      f('name', 'Customer name', { autocomplete: 'off', maxlength: 120 }), f('phone', 'Phone', { type: 'tel', maxlength: 40 }), f('address', 'Address', { maxlength: 300 }), f('issue', 'The job', { multiline: true, maxlength: 500 }),
+      el('div', { class: 'field' }, 'When'), slotPicker(slots, (s) => { chosen = s; }, pre.slot),
+      canText() ? el('label', { class: 'check' }, el('input', { type: 'checkbox', name: 'textCustomer', checked: true }), 'Text the customer a confirmation') : null,
+      el('button', { class: 'btn primary wide', type: 'submit', style: 'margin-top:14px' }, 'Add job'));
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      form.querySelectorAll('.ferr').forEach((n) => { n.textContent = ''; });
+      if (!chosen) { toast('Pick a time for the job.'); return; }
+      const btn = form.querySelector('[type=submit]'); btn.disabled = true;
+      try {
+        const r = await api('POST', `/api/owner/${encodeURIComponent(id)}/bookings`, { name: form.elements.name.value, phone: form.elements.phone.value, address: form.elements.address.value, issue: form.elements.issue.value, slot_start: chosen.slot_start, textCustomer: Boolean(form.elements.textCustomer?.checked) });
+        toast(`Job added for ${r.window}.${r.texted ? ' Customer texted.' : ''}`); closeSheet(); customers = null; load(true);
+      } catch (err) {
+        if (err.errors) for (const [k, v] of Object.entries(err.errors)) { const n = form.querySelector(`.ferr[data-for="${k}"]`); if (n) n.textContent = v; }
+        else toast(err.message);
+        btn.disabled = false;
+      }
+    });
+    openSheet(el('h3', { id: 'sheetTitle', text: 'Add a job' }), el('p', { class: 'muted', text: 'For jobs you took yourself. It goes on the calendar like any booking.' }), form);
+  }
+  function openCustomer(phone) {
+    const c = (customers || []).find((x) => x.phone === phone);
+    if (!c) { toast('Customer not found.'); return; }
+    const note = el('textarea', { maxlength: 1000, placeholder: 'Gate code, dog in the yard, prefers texts…' }, c.note || '');
+    const save = el('button', { class: 'btn', style: 'margin-top:8px' }, 'Save note');
+    save.addEventListener('click', async () => { save.disabled = true; try { await api('POST', `/api/owner/${encodeURIComponent(id)}/customers/note`, { phone: c.phone, note: note.value }); c.note = note.value.trim(); toast('Note saved.'); } catch (e) { toast(e.message); } save.disabled = false; });
+    const hist = c.history.map((h) => el('div', {},
+      el('small', { text: `${h.type === 'booking' ? 'Visit' : h.type === 'message' ? 'Message' : 'Call'}, ${fmt(h.at, { month: 'short', day: 'numeric', year: 'numeric' })}` }),
+      el('span', { text: h.type === 'call' ? (h.summary || 'Call') : (h.issue || '') + (h.done ? ' (done)' : '') })));
+    openSheet(el('div', { class: 'kind muted', text: [c.visits ? `${c.visits} ${c.visits === 1 ? 'visit' : 'visits'}` : null, c.calls ? `${c.calls} ${c.calls === 1 ? 'call' : 'calls'}` : null].filter(Boolean).join(', ') || 'Customer' }),
+      el('h3', { id: 'sheetTitle', text: c.name || c.pretty }),
+      el('div', { class: 'kv' }, kv('phone', c.pretty), kv('map', c.address), c.upcoming ? kv('clock', `Next visit: ${c.upcoming.slot_label}`) : null),
+      el('div', { class: 'actgrid' }, el('a', { class: 'btn primary', href: `tel:${c.phone}` }, svg('phone'), 'Call'), el('a', { class: 'btn', href: `sms:${c.phone}` }, svg('text'), 'Text'),
+        c.upcoming ? el('button', { class: 'btn', onclick: () => openItem(c.upcoming.id) }, svg('cal'), 'Next visit') : el('button', { class: 'btn', onclick: () => addSheet({ name: c.name, phone: c.phone, address: c.address }) }, svg('plus'), 'Book'),
+        c.address ? el('a', { class: 'btn', href: mapsUrl(c.address), target: '_blank', rel: 'noopener' }, svg('map'), 'Directions') : null),
+      el('label', { class: 'field' }, 'Notes', note), save,
+      hist.length ? el('h2', {}, 'History') : null, hist.length ? el('div', { class: 'hist' }, hist) : null);
+  }
+
+  // ---- navigation
+  function go(t) { tab = t; history.replaceState(null, '', `${location.pathname}${location.search}#${t}`); render(); window.scrollTo(0, 0); }
+  for (const b of document.querySelectorAll('.tab')) b.addEventListener('click', () => go(b.dataset.tab));
+  $('#fab').addEventListener('click', () => addSheet(tab === 'customers' ? {} : {}));
+  $('#refresh').addEventListener('click', () => { customers = null; load(); toast('Up to date.'); });
+  function openFromHash() {
+    const h = location.hash.slice(1);
+    if (h.startsWith('item-')) { tab = 'today'; render(); openItem(h.slice(5)); }
+    else if (['today', 'inbox', 'calendar', 'customers', 'more'].includes(h) && h !== tab) { tab = h; render(); }
+  }
+  addEventListener('hashchange', openFromHash);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(true); });
+  setInterval(() => { if (document.visibilityState === 'visible' && $('#sheet').hidden) load(true); }, 60_000);
+
+  if (!id || !key) { $('#view').replaceChildren(el('div', { class: 'err' }, el('b', { text: 'This app link is missing its key.' }), el('p', { class: 'muted', text: 'Open the link from your latest AfterHours email.' }))); return; }
+  const h0 = location.hash.slice(1); if (['inbox', 'calendar', 'customers', 'more'].includes(h0)) tab = h0;
+  load();
+})();
+</script>
+</body>
+</html>

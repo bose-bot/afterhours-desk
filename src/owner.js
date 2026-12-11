@@ -6,6 +6,9 @@ export function ownerKey(config, clientId) {
   return createHmac('sha256', config.webhookSecret).update(`owner:${clientId}`).digest('base64url').slice(0, 32);
 }
 
+/** The owner app: same private key as the dashboard, app screens instead of the long page. */
+export const appUrl = (config, client) => ownerUrl(config, client).replace('/my/', '/a/');
+
 export function ownerUrl(config, client) {
   if (!config.webhookSecret || !config.publicUrl || !client?.id) return '';
   return `${config.publicUrl}/my/${encodeURIComponent(client.id)}?key=${ownerKey(config, client.id)}`;

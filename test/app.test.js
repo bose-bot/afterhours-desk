@@ -63,7 +63,7 @@ test('the owner turns on notifications, and gets a pop-up with a one-line summar
     const p = sent.at(-1);
     assert.equal(p.payload.title, '📅 Booked · Laura Smith');
     assert.match(p.payload.body, /· No heat$/);
-    assert.match(p.payload.url, new RegExp(`/my/${c.id}\\?key=.+#item-`), 'tapping opens that booking in the app');
+    assert.match(p.payload.url, new RegExp(`/a/${c.id}\\?key=.+#item-`), 'tapping opens that booking in the app');
     assert.equal(p.sub.endpoint, SUB(1).endpoint);
     assert.equal(p.opts.vapidDetails.publicKey, KEYS.publicKey);
 
@@ -115,7 +115,7 @@ test('the dashboard installs as an app: manifest with the shop\'s name and priva
     const man = JSON.parse(m.text);
     assert.equal(man.display, 'standalone');
     assert.equal(man.name, 'Maple Row Heating & Air · AfterHours');
-    assert.equal(man.start_url, `/my/${c.id}?key=${encodeURIComponent(ownerKey(t.config, c.id))}`);
+    assert.equal(man.start_url, `/a/${c.id}?key=${encodeURIComponent(ownerKey(t.config, c.id))}`);
     assert.ok(man.icons.some((i) => i.sizes === '512x512' && i.purpose === 'maskable'));
     assert.equal((await t.req('GET', `/my/${c.id}/manifest.webmanifest?key=nope`)).status, 404);
 

@@ -19,12 +19,13 @@ import { practiceCalls } from './callers.js';
 import { callBrief } from './brief.js';
 import { addDevice, removeDevice, pushToOwner, pushReady } from './push.js';
 import { readFileSync } from 'node:fs';
+import { registerOwnerApp } from './ownerapp.js';
 import { tradeOf } from './trades.js';
 import { VOICES, TONES, PACES } from './voice.js';
 import { firstMessage } from './prompt.js';
 import { prettyPhone } from './phone.js';
 import { trialView, withTrial, pauseForPayment, resumeIfPaused } from './trial.js';
-import { ownerKey, ownerKeyValid, ownerUrl } from './owner.js';
+import { ownerKey, ownerKeyValid, ownerUrl, appUrl } from './owner.js';
 import { sendReport } from './report.js';
 import { PROVIDERS, loadIntegration, saveIntegration, syncBooking, testConnection, jobber } from './integrations/sync.js';
 import { signState, readState } from './integrations/vault.js';
@@ -296,11 +297,20 @@ export function createApp(deps) {
       ? `<link rel="manifest" href="/my/${attr(encodeURIComponent(req.params.id))}/manifest.webmanifest?key=${attr(encodeURIComponent(key))}">` : '';
     res.type('html').send(myHtml.replace('</head>', `${link}\n<link rel="apple-touch-icon" href="/app/icon-192.png">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-title" content="AfterHours">\n</head>`));
   });
+  // The owner app itself: same key, app screens (Today, Inbox, Calendar, Customers, More).
+  const appHtml = readFileSync(join(PUBLIC_DIR, 'app.html'), 'utf8');
+  app.get('/a/:id', (req, res) => {
+    res.set({ 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex', 'Cache-Control': 'no-store' });
+    const key = String(req.query.key || '');
+    const link = ownerKeyValid(config, req.params.id, key)
+      ? `<link rel="manifest" href="/my/${attr(encodeURIComponent(req.params.id))}/manifest.webmanifest?key=${attr(encodeURIComponent(key))}">` : '';
+    res.type('html').send(appHtml.replace('</head>', `${link}\n</head>`));
+  });
   app.get('/my/:id/manifest.webmanifest', ownerGate, (req, res) => {
-    const c = req.client, start = `/my/${encodeURIComponent(c.id)}?key=${encodeURIComponent(String(req.query.key))}`;
+    const c = req.client, start = `/a/${encodeURIComponent(c.id)}?key=${encodeURIComponent(String(req.query.key))}`;
     res.set('Cache-Control', 'no-store').type('application/manifest+json').send(JSON.stringify({
       name: `${c.business} · AfterHours`, short_name: c.business.length <= 12 ? c.business : 'AfterHours', id: `/my/${c.id}`,
-      description: 'Calls, bookings and messages from your AI receptionist.', start_url: start, scope: '/my/', display: 'standalone',
+      description: 'Calls, bookings and messages from your AI receptionist.', start_url: start, scope: '/', display: 'standalone',
       background_color: '#0D1621', theme_color: '#0D1621',
       icons: [{ src: '/app/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/app/icon-512.png', sizes: '512x512', type: 'image/png' }, { src: '/app/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }],
     }));
@@ -508,6 +518,8 @@ export function createApp(deps) {
     if (!ok) return res.status(404).json({ error: 'That booking or message was not found.' });
     res.json({ ok: true });
   }));
+
+  registerOwnerApp(app, Object.assign(Object.create(deps), { runInBackground }), { ownerGate, wrap });
 
   app.use(express.static(PUBLIC_DIR, { extensions: ['html'] }));
 
