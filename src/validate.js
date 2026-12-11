@@ -11,6 +11,7 @@ const DAY_SETS = {
 import { normalizePhone as toE164, usAreaCode, countryOfPhone } from './phone.js';
 import { COUNTRIES } from './countries.js';
 import { TRADES } from './trades.js';
+import { VOICES, TONES, PACES } from './voice.js';
 
 // What a full number looks like in each country, for error messages.
 const EXAMPLE = { US: '(513) 555-0142', CA: '(416) 555-0142', GB: '07700 900123', AU: '0412 345 678', AE: '050 123 4567', SA: '050 123 4567', IN: '98765 43210' };
@@ -94,7 +95,7 @@ export function validateSignup(body, { defaultAreaCode = '', timezone = 'America
 export function validateSettings(body, client) {
   const b = body || {}, d = client.details || {}, errors = {}, v = {};
   const C = COUNTRIES[d.country] || COUNTRIES.US;
-  const text = { area: 300, services: 400, fee: 120, afterfee: 120, notes: 1500, businessType: 80, reviewUrl: 300 };
+  const text = { area: 300, services: 400, fee: 120, afterfee: 120, notes: 1500, businessType: 80, reviewUrl: 300, agentName: 30, greeting: 300 };
   for (const [k, max] of Object.entries(text)) {
     if (!(k in b)) continue;
     const val = str(b[k]);
@@ -134,9 +135,15 @@ export function validateSettings(body, client) {
   }
   v.schedule = s;
 
+  // How the receptionist sounds.
+  if ('voiceId' in b) { const id = str(b.voiceId); if (!id || VOICES.some((x) => x.id === id)) v.voiceId = id; else errors.voiceId = 'Pick one of the voices.'; }
+  if ('tone' in b) { const x = str(b.tone); if (!x || TONES[x]) v.tone = x; else errors.tone = 'Pick a tone.'; }
+  if ('pace' in b) { const x = str(b.pace); if (!x || PACES[x]) v.pace = x; else errors.pace = 'Pick a pace.'; }
+  if ('agentName' in b && v.agentName && !/^[\p{L}][\p{L} .'-]{0,29}$/u.test(v.agentName)) errors.agentName = 'Use letters only, like "Maya".';
+  if ('bookingMode' in b) { const x = str(b.bookingMode); if (['book', 'messages'].includes(x)) v.bookingMode = x; else errors.bookingMode = 'Pick how calls are handled.'; }
   if ('avgJob' in b) { const raw = str(b.avgJob).replace(/[^\d.]/g, ''); const n = raw ? Number(raw) : 0; if (Number.isFinite(n) && n >= 0 && n <= 1_000_000) v.avgJob = n || ''; else errors.avgJob = 'Enter a number, like 350.'; }
   if ('smsAlerts' in b) { if (['all', 'urgent', 'off'].includes(str(b.smsAlerts))) v.smsAlerts = str(b.smsAlerts); else errors.smsAlerts = 'Pick when to text you.'; }
-  for (const k of ['textCallers', 'textBack', 'onlineBooking', 'quoteFollowUp']) if (k in b) v[k] = b[k] === true || b[k] === 'true' || b[k] === 'on';
+  for (const k of ['textCallers', 'textBack', 'onlineBooking', 'quoteFollowUp', 'quietLine', 'bookingLinkShared']) if (k in b) v[k] = b[k] === true || b[k] === 'true' || b[k] === 'on';
   if ('language' in b) { const l = C.languages.find((x) => x.code === str(b.language)); if (l) v.language = l.code; else if (C.languages.length) errors.language = 'Pick a language.'; }
 
   if (Object.keys(errors).length) return { ok: false, errors };

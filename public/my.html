@@ -124,6 +124,23 @@ pre{white-space:pre-wrap;word-break:break-word;font-family:var(--mono);font-size
 @media (max-width:620px){.addoff{grid-template-columns:1fr 1fr}.addoff .btn{grid-column:1/-1}}
 .day.closed{background:repeating-linear-gradient(135deg,var(--bg),var(--bg) 6px,rgba(255,255,255,.035) 6px,rgba(255,255,255,.035) 12px)}
 .closedtag{font-size:11px;color:var(--muted);font-weight:700}
+.setup{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:14px}
+.prog{height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden}.prog i{display:block;height:100%;background:var(--ok);border-radius:99px}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.steps li{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+.steps li .ck{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-weight:900;font-size:14px;color:var(--bg)}
+.steps li.done .ck{background:var(--ok);border-color:var(--ok)}
+.steps li.done b{text-decoration:line-through;color:var(--muted)}
+.steps li span{display:block;font-size:13.5px;color:var(--muted)}
+.codes{display:flex;flex-direction:column;gap:8px}
+.codegrp{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.codegrp h4{margin:0 0 6px;font-size:14px}
+.coderow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:4px 0}
+.coderow code{font-family:ui-monospace,Menlo,monospace;font-size:16px;font-weight:700;background:var(--surface-2);padding:4px 10px;border-radius:8px;letter-spacing:.02em}
+.coderow span{flex:1 1 160px;font-size:13.5px;color:var(--muted)}
+.coderow button{appearance:none;border:1px solid var(--line);background:none;color:var(--fg);font:inherit;font-weight:700;font-size:13px;border-radius:99px;padding:6px 12px;cursor:pointer}
+.preview{background:var(--bg);border:1px dashed var(--line);border-radius:12px;padding:10px 12px;font-size:14.5px;grid-column:1/-1}
+.preview b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
 .err{background:var(--surface);border:1px solid var(--crit);border-radius:16px;padding:20px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -145,6 +162,16 @@ pre{white-space:pre-wrap;word-break:break-word;font-family:var(--mono);font-size
       <div class="tile"><b id="nWeek">0</b><span>calls in 7 days</span></div>
       <div class="tile"><b id="nMinutes">0</b><span id="minLabel">minutes this month</span><div class="meter" id="meter"><i id="meterBar" style="width:0"></i></div></div>
     </div>
+
+    <section style="margin-top:28px" id="setupSection" hidden>
+      <h2>Get set up <span class="count" id="setupCount"></span></h2>
+      <div class="setup">
+        <div class="prog" aria-hidden="true"><i id="setupBar" style="width:0"></i></div>
+        <ul class="steps" id="setupSteps"></ul>
+        <div class="codes" id="fwd"></div>
+        <div class="row" style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn call" type="button" id="testCallTop">Call me to test it</button></div>
+      </div>
+    </section>
 
     <section style="margin-top:28px" id="bookSection" hidden>
       <h2>Your booking page</h2>
@@ -218,6 +245,18 @@ pre{white-space:pre-wrap;word-break:break-word;font-family:var(--mono);font-size
       <h2>Settings</h2>
       <form class="set" id="settings" novalidate>
         <fieldset>
+          <legend>Voice and greeting</legend>
+          <label>Voice<select name="voiceId"></select></label>
+          <label>Receptionist's name (optional)<input name="agentName" maxlength="30" placeholder="e.g. Maya"></label>
+          <label>Tone<select name="tone"><option value="">Standard</option></select></label>
+          <label>Pace<select name="pace"></select></label>
+          <label class="full">Your own greeting (optional)<textarea name="greeting" maxlength="300" placeholder="e.g. Thanks for calling Sai Heating, you've reached Maya. How can I help?"></textarea></label>
+          <p class="hintline">Leave the greeting empty to use ours. The recording notice is added automatically if yours leaves it out.</p>
+          <div class="preview" id="greetPreview"></div>
+          <label class="check full"><input type="checkbox" name="quietLine">Quiet line (no office sound in the background)</label>
+          <div class="full" style="grid-column:1/-1"><button class="btn ghost" type="button" id="testCall">Save, then call me to test it</button></div>
+        </fieldset>
+        <fieldset>
           <legend>Your business</legend>
           <label class="full" id="btWrap" hidden>What your business does<input name="businessType" maxlength="80"></label>
           <label class="full">Services you offer<input name="services" maxlength="400"></label>
@@ -228,6 +267,7 @@ pre{white-space:pre-wrap;word-break:break-word;font-family:var(--mono);font-size
         </fieldset>
         <fieldset>
           <legend>Hours and bookings</legend>
+          <label class="full">When someone calls<select name="bookingMode"><option value="book">Book visits</option><option value="messages">Take messages only (fully booked, holidays)</option></select></label>
           <label>Working days<select name="workDays"><option value="mon-fri">Monday to Friday</option><option value="mon-sat">Monday to Saturday</option><option value="sun-thu">Sunday to Thursday</option><option value="sat-thu">Saturday to Thursday</option><option value="every-day">Every day</option></select></label>
           <label>Visit window<select name="windowHours"><option value="1">1 hour</option><option value="2">2 hours</option><option value="3">3 hours</option><option value="4">4 hours</option></select></label>
           <label>Opens<input type="time" name="dayStart"></label>
@@ -541,6 +581,13 @@ pre{white-space:pre-wrap;word-break:break-word;font-family:var(--mono);font-size
     f.elements.alertPhone.value = st.alertPhone || '';
     f.elements.oncall.value = pretty(st.oncall); f.elements.office.value = pretty(st.office); f.elements.gasline.value = pretty(st.gasline); f.elements.alertPhone.value = pretty(st.alertPhone);
     f.elements.textCallers.checked = Boolean(st.textCallers); f.elements.textBack.checked = Boolean(st.textBack);
+    f.elements.voiceId.replaceChildren(new Option('Default voice', ''), ...(st.voices || []).map((v) => new Option(`${v.label} · ${v.desc}`, v.id)));
+    f.elements.voiceId.value = st.voiceId || '';
+    f.elements.tone.replaceChildren(new Option('Standard', ''), ...Object.entries(st.tones || {}).map(([k, v]) => new Option(v, k))); f.elements.tone.value = st.tone || '';
+    f.elements.pace.replaceChildren(...Object.entries(st.paces || {}).map(([k, v]) => new Option(v, k))); f.elements.pace.value = st.pace || 'normal';
+    f.elements.agentName.value = st.agentName || ''; f.elements.greeting.value = st.greeting || ''; f.elements.quietLine.checked = Boolean(st.quietLine);
+    f.elements.bookingMode.value = st.bookingMode || 'book';
+    $('#greetPreview').replaceChildren(el('b', { text: 'Callers hear' }), document.createTextNode(`“${st.greetingPreview || ''}”`));
     f.elements.quoteFollowUp.checked = st.quoteFollowUp !== false; f.elements.onlineBooking.checked = st.onlineBooking !== false; f.elements.avgJob.value = st.avgJob || '';
     $('#btWrap').hidden = st.trade !== 'other';
     $('#gasWrap').hidden = st.country === 'US';
@@ -573,6 +620,8 @@ pre{white-space:pre-wrap;word-break:break-word;font-family:var(--mono);font-size
       .filter((k) => !(k === 'businessType' && $('#btWrap').hidden)).map((k) => [k, f.elements[k].value]));
     body.capacity = Number(f.elements.capacity.value); body.windowHours = Number(f.elements.windowHours.value);
     body.textCallers = f.elements.textCallers.checked; body.textBack = f.elements.textBack.checked; body.closed = offs;
+    for (const k of ['voiceId', 'agentName', 'tone', 'pace', 'greeting', 'bookingMode']) body[k] = f.elements[k].value;
+    body.quietLine = f.elements.quietLine.checked;
     body.quoteFollowUp = f.elements.quoteFollowUp.checked; body.onlineBooking = f.elements.onlineBooking.checked; body.avgJob = f.elements.avgJob.value;
     if (!$('#gasWrap').hidden) body.gasline = f.elements.gasline.value;
     if (!$('#langWrap').hidden) body.language = f.elements.language.value;
@@ -600,7 +649,8 @@ pre{white-space:pre-wrap;word-break:break-word;font-family:var(--mono);font-size
     $('#bookSection').hidden = !bp.url || !bp.on;
     $('#bookUrl').value = bp.url || ''; $('#bookOpen').href = bp.url || '#';
   }
-  $('#bookCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('#bookUrl').value); toast('Booking link copied.'); } catch { $('#bookUrl').select(); } });
+  $('#bookCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('#bookUrl').value); toast('Booking link copied.'); } catch { $('#bookUrl').select(); }
+    if (!data.settings?.bookingLinkShared) api('POST', `/api/owner/${encodeURIComponent(id)}/settings`, { bookingLinkShared: true }).then((r) => { data.settings = r.settings; }).catch(() => {}); });
   // This month's results, with last month beside it.
   function renderResults() {
     const r = data.results; if (!r) { $('#resultsSection').hidden = true; return; }
@@ -632,8 +682,38 @@ pre{white-space:pre-wrap;word-break:break-word;font-family:var(--mono);font-size
     catch (e) { toast(e.message); btn.disabled = false; btn.textContent = `Send to ${camp.audience}`; }
   });
 
+  // ---- Get set up: checklist, forwarding codes, test call.
+  function renderSetup() {
+    const st = data.setup; if (!st) return;
+    const allDone = st.done >= st.total;
+    $('#setupSection').hidden = allDone && !render.showSetup;
+    $('#setupCount').textContent = `${st.done} of ${st.total} done`;
+    $('#setupBar').style.width = `${Math.round(st.done / st.total * 100)}%`;
+    $('#setupSteps').replaceChildren(...st.steps.map((x) => el('li', { class: x.done ? 'done' : '' }, el('span', { class: 'ck', text: x.done ? '✓' : '' }), el('div', {}, el('b', { text: x.title }), el('span', { text: x.detail })))));
+    const fw = st.forwarding;
+    $('#fwd').replaceChildren(...(fw ? [el('p', { class: 'note', text: `Your receptionist's number is ${fw.number}. ${fw.note}` }),
+      ...fw.groups.map((g) => el('div', { class: 'codegrp' }, el('h4', { text: g.carrier }),
+        ...g.codes.map((c) => el('div', { class: 'coderow' }, el('code', { text: c.code }), el('span', { text: c.label }),
+          el('button', { type: 'button', text: 'Copy', onclick: async () => { try { await navigator.clipboard.writeText(c.code); toast('Code copied. Dial it from your shop phone.'); } catch { toast(c.code); } } }))),
+        el('div', { class: 'coderow' }, el('span', { text: `To turn it off, dial ${g.cancel}` }))))] : []));
+  }
+  async function testCall(ev) {
+    const btn = ev.currentTarget, was = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Calling…';
+    try { const r = await api('POST', `/api/owner/${encodeURIComponent(id)}/test-call`, {}); toast(`Your receptionist is calling ${r.to} now. Pretend you're a customer.`); }
+    catch (e) { toast(e.message); }
+    btn.disabled = false; btn.textContent = was;
+  }
+  $('#testCallTop').addEventListener('click', testCall);
+  $('#testCall').addEventListener('click', async (ev) => {
+    const btn = ev.currentTarget;
+    F().requestSubmit();
+    setTimeout(() => testCall({ currentTarget: btn }), 1200);
+  });
+
   function render() {
     const { shop, usage, items, calls } = data;
+    renderSetup();
     if (!camp && !render.campLoading) { render.campLoading = true; loadCampaign(); }
     renderBookingPage(); renderResults();
     if (data.settings && !settingsDirty) fillSettings(data.settings);

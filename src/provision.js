@@ -6,6 +6,7 @@ import { normalizePhone } from './phone.js';
 import { buildSystemPrompt, firstMessage, toolDefinitions, transferNumber } from './prompt.js';
 import { welcomeEmail } from './emails.js';
 import { withTrial } from './trial.js';
+import { chosenVoice, speechSettings } from './voice.js';
 
 export function webhookUrl(config, clientId) {
   const q = new URLSearchParams({ client: clientId, token: config.webhookSecret });
@@ -33,8 +34,12 @@ export function assistantBody(config, client) {
   // US shops on plain English keep Vapi's default speech recognition, as before.
   if (lang && (cc !== 'US' || lang.code !== 'en')) body.transcriber = cc === 'IN' ? { ...config.india.transcriber } : { ...lang.transcriber };
   const langVoice = lang && config.voiceFor ? config.voiceFor(lang.code) : null;
-  if (langVoice) body.voice = langVoice;
+  // The owner's own pick wins; then a voice set for the caller language; then the server default.
+  const picked = chosenVoice(client);
+  if (picked) body.voice = picked;
+  else if (langVoice) body.voice = langVoice;
   else if (config.vapi.voiceProvider && config.vapi.voiceId) body.voice = { provider: config.vapi.voiceProvider, voiceId: config.vapi.voiceId };
+  Object.assign(body, speechSettings(client));
   return body;
 }
 
@@ -219,8 +224,10 @@ export async function refreshNumber(clientId, { db, vapi }) {
 export async function updateScript(clientId, { db, vapi, config }) {
   const client = await db.getClient(clientId);
   if (!client?.vapiAssistantId) return { client, updated: false };
-  const { name, firstMessage, model, server, serverMessages, voice, transcriber } = assistantBody(config, client);
-  await vapi.updateAssistant(client.vapiAssistantId, { name, firstMessage, model, server, serverMessages, ...(voice ? { voice } : {}), ...(transcriber ? { transcriber } : {}) });
+  const { name, firstMessage, model, server, serverMessages, voice, transcriber, startSpeakingPlan, backgroundSound } = assistantBody(config, client);
+  // Pace and line settings are always sent, so switching them off again takes effect too.
+  await vapi.updateAssistant(client.vapiAssistantId, { name, firstMessage, model, server, serverMessages, ...(voice ? { voice } : {}), ...(transcriber ? { transcriber } : {}),
+    startSpeakingPlan: startSpeakingPlan || { waitSeconds: 0.4 }, backgroundSound: backgroundSound || 'office' });
   // Shops set up before the fallback existed get it now.
   const fallback = fallbackDestination(client);
   if (client.vapiPhoneId && fallback) await vapi.updatePhoneNumber(client.vapiPhoneId, { fallbackDestination: fallback });

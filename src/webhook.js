@@ -6,7 +6,10 @@ import { callDuration, checkUsageAlerts, checkConcurrency } from './usage.js';
 import { syncBooking } from './integrations/sync.js';
 import { normalizePhone } from './phone.js';
 import { countryOf } from './countries.js';
-import { notify } from './notify.js';
+import { notify, smsReady } from './notify.js';
+import { bookingUrl, bookingOn, ensureSlug } from './booking.js';
+import { createTwilio } from './twilio.js';
+import { prettyPhone } from './phone.js';
 
 const URGENCIES = ['Emergency', 'Priority', 'Routine'];
 // Where Vapi puts the recording, depending on payload version.
@@ -45,6 +48,11 @@ async function runTool(call, client, deps) {
   const schedule = client.details.schedule;
   // Work that happens after answering, so the caller never waits on email, texts or another company's API.
   const later = deps.runInBackground || ((fn) => { fn().catch(() => {}); });
+  // A shop taking messages only: no booking, whatever the model tries.
+  if (client.details?.bookingMode === 'messages' && ['check_availability', 'book_appointment', 'reschedule_appointment'].includes(call.name)) {
+    return { error: 'The team is not taking bookings by phone right now. Take a message instead.' };
+  }
+
 
   if (call.name === 'check_availability') {
     const slots = openSlots(schedule, { now: now(), booked: await db.bookedSlotStarts(client.id) });
@@ -66,6 +74,36 @@ async function runTool(call, client, deps) {
     later(() => syncBooking(deps, client, saved.id));
     later(() => notify(deps, client, 'booked', { booking: { ...saved, slot_label: slot.label, caller_name: saved.callerName, caller_phone: saved.callerPhone, issue: saved.issue, address: saved.address } }));
     return { booked: true, window: slot.label };
+  }
+
+  // ---- Who is calling: their past visits, by the number they're calling from.
+  if (call.name === 'caller_history') {
+    const cc = countryOf(client).code, me = normalizePhone(call.callerId, cc);
+    if (!me) return { known: false };
+    const mine = (await db.listBookings(client.id)).filter((b) => normalizePhone(b.caller_phone, cc) === me)
+      .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+    if (!mine.length) return { known: false };
+    const named = mine.find((b) => b.caller_name), withAddress = mine.find((b) => b.address);
+    const upcoming = mine.filter((b) => b.kind === 'booking' && Date.parse(b.slot_start) >= now().getTime()).sort((a, b) => a.slot_start.localeCompare(b.slot_start))[0];
+    const lastVisit = mine.find((b) => b.kind === 'booking' && Date.parse(b.slot_start) < now().getTime());
+    return {
+      known: true, name: named?.caller_name || undefined, address: withAddress?.address || undefined,
+      upcoming_visit: upcoming ? { booking_id: upcoming.id, window: upcoming.slot_label } : undefined,
+      last_visit: lastVisit ? { window: lastVisit.slot_label, issue: lastVisit.issue } : undefined,
+    };
+  }
+
+  // ---- Book by text: the shop's booking page, texted to the caller.
+  if (call.name === 'text_booking_link') {
+    const { config } = deps;
+    const c2 = await ensureSlug(db, client);
+    const to = normalizePhone(call.args.phone || call.callerId, countryOf(client).code);
+    if (!smsReady(config) || !bookingOn(c2) || !to) return { sent: false, reason: 'Texting is not available. Book them on this call instead, or take a message.' };
+    try {
+      await createTwilio({ ...config.twilio, fetchImpl: deps.syncFetch || globalThis.fetch })
+        .sendSms({ to, body: `${client.business}: book your visit here: ${bookingUrl(config, c2)} Or call ${prettyPhone(client.phoneNumber) || 'us'}.`, from: config.sms.from, messagingServiceSid: config.sms.messagingServiceSid });
+      return { sent: true };
+    } catch { return { sent: false, reason: "The text didn't go through. Book them on this call instead." }; }
   }
 
   // ---- Changing an existing visit. The caller proves it's theirs with the phone number it was booked under.

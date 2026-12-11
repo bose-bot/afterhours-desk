@@ -3,6 +3,7 @@ import { describeSchedule } from './scheduling.js';
 import { prettyPhone } from './phone.js';
 import { countryOf, languageOf } from './countries.js';
 import { tradeOf } from './trades.js';
+import { styleLine } from './voice.js';
 
 const an = (w) => (/^[aeiou]/i.test(w) ? `an ${w}` : `a ${w}`);
 
@@ -11,9 +12,17 @@ const or = (v, fallback) => (v && String(v).trim()) || fallback;
 const speakable = prettyPhone;
 
 // Callers hear the recording notice up front: some states require every party's consent to record.
+// The owner can write their own greeting; the recording notice is added if they leave it out.
+// A receptionist name ("Maya") goes into the standard greeting.
 export function firstMessage(client) {
-  const C = countryOf(client);
-  return `${C.greeting(client.business)} Calls are recorded so the team gets your details. I can book ${tradeOf(client, C).bookWhat} or take a message for the team. How can I help?`;
+  const C = countryOf(client), d = client.details || {};
+  const notice = 'Calls are recorded so the team gets your details.';
+  const custom = String(d.greeting || '').trim();
+  if (custom) return /record/i.test(custom) ? custom : `${custom.replace(/\s*$/, '')} ${notice}`;
+  const name = String(d.agentName || '').trim();
+  const greet = name ? C.greeting(client.business).replace('this is the virtual assistant', `this is ${name}, the virtual assistant`) : C.greeting(client.business);
+  const offer = d.bookingMode === 'messages' ? 'I can take a message for the team.' : `I can book ${tradeOf(client, C).bookWhat} or take a message for the team.`;
+  return `${greet} ${notice} ${offer} How can I help?`;
 }
 
 // The number urgent calls are transferred to, if the shop gave one. Demo lines never transfer.
@@ -32,6 +41,9 @@ export function buildSystemPrompt(client) {
   const P = countryOf(client);
   const T = tradeOf(client, P);
   const hvac = T.code === 'hvac';
+  const messagesOnly = d.bookingMode === 'messages';
+  const style = styleLine(client);
+  const name = String(d.agentName || '').trim();
 
   return `You are the phone receptionist for ${client.business}, ${T.trade} serving ${area}. You answer calls when the team is busy or after hours.
 
@@ -44,7 +56,7 @@ Never invent prices, availability, ${hvac ? 'technician' : 'staff'} names, or po
 HOW YOU SPEAK
 - Warm, calm, efficient. Short sentences. One question at a time.
 - Sound like a friendly local office, not a call center.
-- If asked whether you're a person, say: "I'm an AI assistant for ${client.business}. I can book ${T.bookWhat} or take a message for the team." Never claim to be human.
+${name ? `- Your name is ${name}. Use it if the caller asks.\n` : ''}${style ? `- ${style}\n` : ''}- If asked whether you're a person, say: "I'm an AI assistant for ${client.business}. I can book ${T.bookWhat} or take a message for the team." Never claim to be human.
 - Repeat back the caller's name, phone number, address and appointment time to confirm them.
 
 ${P.language || languageOf(client)?.rule || ''}SAFETY FIRST, BEFORE ANYTHING ELSE
@@ -59,12 +71,18 @@ TRANSFERRING TO A PERSON
 Only transfer for emergencies and Priority calls, as described above. Always call take_message before transferCall, so the team has the caller's details even if nobody picks up. transferCall tells the caller they are being connected, so don't announce it twice. Never give out the on-call number.
 ` : ''}
 
-BOOKING
+RETURNING CALLERS
+After the caller says what they need, call caller_history once. If it knows them, greet them by first name and confirm the details on file instead of asking again, for example: "Is this for 412 Elm Street again?" If they already have an upcoming visit, mention it before booking another.
+
+${messagesOnly ? `TAKING MESSAGES ONLY
+The team is not taking new bookings by phone right now. Do not call check_availability or book_appointment. Collect, one at a time: full name; best callback number (read it back digit by digit); ${T.collect}. Then call take_message and say: "Thanks. The team will call you back to schedule." Safety and urgent rules above still apply.
+` : `BOOKING
 Collect, one at a time: full name; best callback number (read it back digit by digit); ${T.collect}.
 Then call check_availability, offer the caller two of the open windows, and call book_appointment with the slot_start they choose. Use only times returned by check_availability. If booking fails because the slot was taken, check availability again and offer new times.
 After booking, say: "You're booked for [day], [window]. ${hvac ? "The tech will call when they're on the way." : T.onWay} Anything else I can help with?"
 If no times work, call take_message and promise a callback.
-
+If the caller would rather book by text or online, or the line is bad, call text_booking_link to text them the booking page, then confirm it was sent.
+`}
 CHANGING OR CANCELLING A VISIT
 If the caller wants to cancel or move a visit they already booked, ask for the phone number it was booked under and call find_booking. Read back the visit you found and confirm it is the right one. To cancel, ask if they'd like to rebook instead; if not, call cancel_appointment. To move it, call check_availability, offer two windows, then call reschedule_appointment with the booking_id and the new slot_start. If no visit is found, take a message.
 
@@ -129,6 +147,24 @@ export function toolDefinitions(webhookUrl, { transferTo = '' } = {}) {
           },
           required: ['slot_start', 'name', 'phone', 'issue'],
         },
+      },
+    },
+    {
+      type: 'function',
+      server,
+      function: {
+        name: 'caller_history',
+        description: "Looks up the caller by the number they are calling from: their name, address on file and any upcoming visit. Call once, after they say what they need.",
+        parameters: { type: 'object', properties: {} },
+      },
+    },
+    {
+      type: 'function',
+      server,
+      function: {
+        name: 'text_booking_link',
+        description: 'Texts the caller a link to book online. Use when they prefer text or online booking, or the line is bad.',
+        parameters: { type: 'object', properties: { phone: { type: 'string', description: 'Number to text; leave empty to use the number they are calling from.' } } },
       },
     },
     {

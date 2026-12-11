@@ -14,6 +14,9 @@ import { recoverCalls } from './recover.js';
 import { calendarFeed } from './calendar.js';
 import { registerBookingPage, ensureSlug, bookingUrl, bookingOn } from './booking.js';
 import { resultsView, defaultCampaignText, campaignAudience, sendCampaign } from './growth.js';
+import { setupSteps, forwardingCodes } from './setup.js';
+import { VOICES, TONES, PACES } from './voice.js';
+import { firstMessage } from './prompt.js';
 import { prettyPhone } from './phone.js';
 import { trialView, withTrial, pauseForPayment, resumeIfPaused } from './trial.js';
 import { ownerKey, ownerKeyValid, ownerUrl } from './owner.js';
@@ -306,6 +309,7 @@ export function createApp(deps) {
       settings: settingsView(c),
       bookingPage: { url: bookingUrl(config, c), on: bookingOn(c) },
       results: resultsView(c, await db.listCalls(c.id), all),
+      setup: { ...setupSteps(c, { calls: await db.listCalls(c.id), bookings: all }), forwarding: forwardingCodes(c) },
       calendar: calendar.map(({ id, kind, slot_start, slot_label, caller_name, caller_phone, address, issue, urgency, created_at, done_at }) => ({ id, kind, slot_start, slot_label, caller_name, caller_phone, address, issue, urgency, created_at, done_at })),
       windowHours: c.details?.schedule?.windowHours || 2,
       calendarFeed: `${config.publicUrl || ''}/api/owner/${encodeURIComponent(c.id)}/calendar.ics?key=${encodeURIComponent(ownerKey(config, c.id))}`,
@@ -323,6 +327,9 @@ export function createApp(deps) {
       capacity: s.capacity || 1, windowHours: s.windowHours || 2, closed: s.closed || [],
       ...textSettings(c), smsAlerts: textSettings(c).alerts, textCallers: textSettings(c).confirmCallers, smsAvailable: smsReady(config),
       onlineBooking: d.onlineBooking !== false, quoteFollowUp: d.quoteFollowUp !== false, avgJob: d.avgJob || '',
+      voiceId: d.voiceId || '', agentName: d.agentName || '', tone: d.tone || '', pace: d.pace || 'normal', greeting: d.greeting || '', quietLine: Boolean(d.quietLine),
+      bookingMode: d.bookingMode || 'book', greetingPreview: firstMessage(c), bookingLinkShared: Boolean(d.bookingLinkShared),
+      voices: VOICES.map(({ id, label, desc }) => ({ id, label, desc })), tones: TONES, paces: PACES,
       language: d.language || '', languages: C.languages.map((l) => ({ code: l.code, label: l.label })), country: C.code,
     };
   }
@@ -345,6 +352,24 @@ export function createApp(deps) {
     }
     deps.mailer.send({ to: c.email, subject: 'We got your request to close your account', text: `Hi ${c.contact},\n\nWe got your request to close your ${config.brandName} account for ${c.business} and delete its data. We'll confirm by email once it's done, usually within 2 business days. Until then, your receptionist keeps answering.\n\n${config.brandName}` }).catch(() => {});
     res.json({ ok: true });
+  }));
+  // "Call me to test it": the receptionist calls the owner, so they hear the voice and script.
+  // Free Vapi numbers can't place calls; then we say how to test by calling in.
+  app.post('/api/owner/:id/test-call', ownerGate, wrap(async (req, res) => {
+    const c = req.client;
+    if (c.status !== 'active' || !c.vapiAssistantId || !c.vapiPhoneId) return res.status(409).json({ error: 'Your receptionist is not live yet.' });
+    const to = c.details?.alertPhone || c.phone;
+    const last = c.details?.testCallAt ? Date.parse(c.details.testCallAt) : 0;
+    if (Date.now() - last < 2 * 60_000) return res.status(429).json({ error: 'A test call was just placed. Try again in two minutes.' });
+    await db.updateClient(c.id, { details: { ...c.details, testCallAt: new Date().toISOString() } });
+    try {
+      await deps.vapi.createCall({ assistantId: c.vapiAssistantId, phoneNumberId: c.vapiPhoneId, customer: { number: to },
+        assistantOverrides: { firstMessage: `Hi ${c.contact}, this is your receptionist for ${c.business}, calling so you can hear me. Pretend you're a customer: tell me what's wrong, and I'll book you in. Go ahead.` } });
+      res.json({ ok: true, to: prettyPhone(to) });
+    } catch (e) {
+      logger.error(`[test-call] ${c.business}: ${e.message}`);
+      res.status(502).json({ error: `We couldn't place the call from your number. To hear your receptionist, call ${prettyPhone(c.phoneNumber)} from your phone.` });
+    }
   }));
   // Tune-up campaign: a text to past customers with the booking link. Preview first, then send.
   app.get('/api/owner/:id/campaign', ownerGate, wrap(async (req, res) => {

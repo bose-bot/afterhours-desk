@@ -25,7 +25,7 @@ export async function ensureSlug(db, client) {
   return db.updateClient(client.id, { details: { ...client.details, bookingSlug: slug } });
 }
 export const bookingUrl = (config, client) => (client.details?.bookingSlug ? `${config.publicUrl}/b/${client.details.bookingSlug}` : '');
-export const bookingOn = (client) => client.status === 'active' && client.details?.onlineBooking !== false;
+export const bookingOn = (client) => client.status === 'active' && client.details?.onlineBooking !== false && client.details?.bookingMode !== 'messages';
 
 function limiter(perHour) {
   const hits = new Map();
