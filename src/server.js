@@ -15,6 +15,8 @@ import { calendarFeed } from './calendar.js';
 import { registerBookingPage, ensureSlug, bookingUrl, bookingOn } from './booking.js';
 import { resultsView, defaultCampaignText, campaignAudience, sendCampaign } from './growth.js';
 import { setupSteps, forwardingCodes } from './setup.js';
+import { practiceCalls } from './callers.js';
+import { tradeOf } from './trades.js';
 import { VOICES, TONES, PACES } from './voice.js';
 import { firstMessage } from './prompt.js';
 import { prettyPhone } from './phone.js';
@@ -310,6 +312,7 @@ export function createApp(deps) {
       bookingPage: { url: bookingUrl(config, c), on: bookingOn(c) },
       results: resultsView(c, await db.listCalls(c.id), all),
       setup: { ...setupSteps(c, { calls: await db.listCalls(c.id), bookings: all }), forwarding: forwardingCodes(c) },
+      practice: practiceCalls(tradeOf(c, countryOf(c))),
       calendar: calendar.map(({ id, kind, slot_start, slot_label, caller_name, caller_phone, address, issue, urgency, created_at, done_at }) => ({ id, kind, slot_start, slot_label, caller_name, caller_phone, address, issue, urgency, created_at, done_at })),
       windowHours: c.details?.schedule?.windowHours || 2,
       calendarFeed: `${config.publicUrl || ''}/api/owner/${encodeURIComponent(c.id)}/calendar.ics?key=${encodeURIComponent(ownerKey(config, c.id))}`,

@@ -141,6 +141,17 @@ pre{white-space:pre-wrap;word-break:break-word;font-family:var(--mono);font-size
 .coderow button{appearance:none;border:1px solid var(--line);background:none;color:var(--fg);font:inherit;font-weight:700;font-size:13px;border-radius:99px;padding:6px 12px;cursor:pointer}
 .preview{background:var(--bg);border:1px dashed var(--line);border-radius:12px;padding:10px 12px;font-size:14.5px;grid-column:1/-1}
 .preview b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.practice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+@media (max-width:620px){.practice{grid-template-columns:minmax(0,1fr)}}
+.pcard{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.pcard b{font-size:15px}
+.pcard q{font-size:14.5px;color:var(--fg);quotes:none;font-style:italic}
+.pcard span{font-size:13.5px;color:var(--muted)}
+.pcard span::before{content:'✓ ';color:var(--ok);font-weight:900}
+details.pr summary{cursor:pointer;font-weight:800;font-size:16px;list-style:none;display:flex;align-items:center;gap:8px}
+details.pr summary::-webkit-details-marker{display:none}
+details.pr summary::after{content:'▾';color:var(--muted)}
+details.pr[open] summary::after{content:'▴'}
 .err{background:var(--surface);border:1px solid var(--crit);border-radius:16px;padding:20px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -171,6 +182,14 @@ pre{white-space:pre-wrap;word-break:break-word;font-family:var(--mono);font-size
         <div class="codes" id="fwd"></div>
         <div class="row" style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn call" type="button" id="testCallTop">Call me to test it</button></div>
       </div>
+    </section>
+
+    <section style="margin-top:28px" id="practiceSection" hidden>
+      <details class="pr">
+        <summary>Try every kind of caller</summary>
+        <p class="note" style="margin-top:8px">Your receptionist adapts to whoever calls: people who don't know what's wrong, experts, elderly callers, limited English, upset customers. Call your number and play each one to hear it.</p>
+        <div class="practice" id="practice"></div>
+      </details>
     </section>
 
     <section style="margin-top:28px" id="bookSection" hidden>
@@ -711,9 +730,16 @@ pre{white-space:pre-wrap;word-break:break-word;font-family:var(--mono);font-size
     setTimeout(() => testCall({ currentTarget: btn }), 1200);
   });
 
+  function renderPractice() {
+    const list = data.practice || [];
+    $('#practiceSection').hidden = !list.length;
+    if ($('#practice').childElementCount) return;
+    $('#practice').replaceChildren(...list.map((p) => el('div', { class: 'pcard' }, el('b', { text: p.who }), el('q', { text: p.say.replace(/^"|"$/g, '') }), el('span', { text: p.expect }))));
+  }
+
   function render() {
     const { shop, usage, items, calls } = data;
-    renderSetup();
+    renderSetup(); renderPractice();
     if (!camp && !render.campLoading) { render.campLoading = true; loadCampaign(); }
     renderBookingPage(); renderResults();
     if (data.settings && !settingsDirty) fillSettings(data.settings);

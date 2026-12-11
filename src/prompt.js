@@ -4,6 +4,7 @@ import { prettyPhone } from './phone.js';
 import { countryOf, languageOf } from './countries.js';
 import { tradeOf } from './trades.js';
 import { styleLine } from './voice.js';
+import { callerGuide } from './callers.js';
 
 const an = (w) => (/^[aeiou]/i.test(w) ? `an ${w}` : `a ${w}`);
 
@@ -71,7 +72,7 @@ TRANSFERRING TO A PERSON
 Only transfer for emergencies and Priority calls, as described above. Always call take_message before transferCall, so the team has the caller's details even if nobody picks up. transferCall tells the caller they are being connected, so don't announce it twice. Never give out the on-call number.
 ` : ''}
 
-RETURNING CALLERS
+${callerGuide(T, { canTransfer })}RETURNING CALLERS
 After the caller says what they need, call caller_history once. If it knows them, greet them by first name and confirm the details on file instead of asking again, for example: "Is this for 412 Elm Street again?" If they already have an upcoming visit, mention it before booking another.
 
 ${messagesOnly ? `TAKING MESSAGES ONLY
@@ -100,6 +101,7 @@ NEVER
 
 EXAMPLE CALLS (follow this tone and flow; use the real business facts below, not these sample details)
 ${!hvac ? tradeExamples(client, P, T, d, canTransfer) : P.examples === 'india' ? indiaExamples(client, P, d, canTransfer) : englishExamples(client, P, d, canTransfer)}
+${personaExamples(client, T)}
 BUSINESS FACTS
 - Business name: ${client.business}
 - Hours: ${hours}
@@ -251,6 +253,28 @@ const EX = {
   IN: { name: 'Rahul Sharma', first: 'Rahul ji', said: '98765 43210', read: '9-8-7-6-5, 4-3-2-1-0', address: 'Flat 302, Green Park, Andheri East',
     slots: 'Wednesday 10 to 12 in the morning, or Wednesday 2 to 4', booked: 'Wednesday, 10 to 12', person: 'Kya main kisi insaan se baat kar raha hoon?' },
 };
+
+// Short examples of adapting to different callers, for every trade.
+function personaExamples(client, T) {
+  const unsure = { hvac: "It's just… not working. The house is cold.", plumbing: "There's water somewhere under the sink, I don't know where it's coming from.", electrical: "Some of my lights just went off. I don't know why.", roofing: "There's a wet patch on my ceiling.", pest: "I think there's something in the walls. I hear scratching.", appliance: "My fridge isn't cold anymore.", garage: "The garage door just won't go up.", locksmith: "I can't get in my house.", cleaning: "I need my place cleaned, I'm not sure what kind.", landscaping: 'Something fell in my yard in the storm.', other: "I'm not sure who I need, really." }[T.code] || "I'm not sure what's wrong.";
+  const q = { hvac: "No problem, we'll figure it out. Is it the heating that's stopped, or is something else going on?", plumbing: "No problem. Is water still coming out right now?", electrical: "No problem. Is it the whole house, or just some rooms?", roofing: "No problem. Is it dripping right now?", pest: 'No problem. Is it more like mice, or insects?', appliance: 'No problem. Is it the fridge part, the freezer, or both?', garage: 'No problem. Is a car stuck inside?', locksmith: 'No problem. Is it your home, and is anyone waiting outside with you?', cleaning: 'No problem. Is it a regular clean, or a deep clean after a move?', landscaping: 'No problem. Is anything blocking your driveway or near power lines?', other: "No problem. Tell me a little about what you need, and I'll help." }[T.code] || "No problem. Tell me what you're noticing.";
+  return `Caller who isn't sure:
+Caller: ${unsure}
+You: ${q}
+
+Elderly caller:
+Caller: Hello? Can you speak up? I don't hear well.
+You: Of course. (slower) I'm here to help. Can you tell me what's happening?
+
+Upset caller:
+Caller: I've called three times and nobody calls back!
+You: I'm really sorry about that. Let me fix it now. Would you like the soonest visit, or should I have a manager call you?
+
+Expert caller:
+Caller: Property manager. Unit 4B, tenant's there all day. Need someone tomorrow morning.
+You: Got it. Tenant's name and number, and the property address?
+`;
+}
 
 // What to say when asked for a price, for trades other than HVAC.
 function priceLine(T) {
